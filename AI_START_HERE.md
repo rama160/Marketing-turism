@@ -1,3 +1,6 @@
+## 29 November 2026 — Compact rank dashboard navigation
+- Five clickable rank cards, initial no list, exactly matching grouped counts, 10 results/page, expandable details, group search, close/back-to-summary, preserved historical chart. Owner dashboard only; no data deletion, changes to public content or ranking logic. Verify release seo-rank-groups1.
+
 ## 29 November 2026 — Protected SEO and rank history
 - Owner requests all keyword ranking now/history, no rewriting existing public pages. New owner-only 24h/7d fresh/28d final query–URL panel, 90-day actual daily archives (0034), legacy partial only, N/A never zero. Existing cron archives, safely maps empty explicit informational topic after approved unique article publication, uses stored rank signals for distinct weekly support drafts. Recommendations only, no public changes/backlink outreach, no new cron/fees; competitor evidence is recorded, not live SERP. CI/deploy/Verify and first live archive need confirmation. Preserve approval gate, Google API policy gates and content stability.
 

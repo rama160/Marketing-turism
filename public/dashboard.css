@@ -400,3 +400,31 @@
 .regionCardEditorList{display:grid;gap:12px;margin-top:12px}.regionEditorCard{border:1px solid #dce8ec;border-radius:12px;background:#fff;padding:12px;margin:8px 0}.regionEditorCard>summary{cursor:pointer;font-weight:750}.regionEditorCard>summary small{font-weight:500;color:#526a74;display:inline-block;margin-left:6px}.regionEditorBody{display:grid;gap:12px;margin-top:12px}.regionPhotoTile{display:grid;gap:6px;justify-items:start}.regionPhotoTile img,.regionDynamicCover{width:min(100%,340px);max-height:180px;object-fit:cover;border-radius:9px}.regionEditorThumbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.regionEditorThumb{border:1px solid #e0eaed;padding:8px;border-radius:8px;min-width:0}.regionEditorThumb img{width:100%;height:88px;object-fit:cover}.regionEditorThumb textarea{width:100%}.regionChildRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #dce8ec}.regionChildRow img{width:58px;height:42px;object-fit:cover;border-radius:5px}.regionChildRow strong{flex:1;min-width:100px}.regionEditorBody h5{margin:0}
 
 .kwCard{min-width:0;overflow-wrap:anywhere}.kwCard h4{margin:8px 0}.kwObserved{background:#f1f8f8;padding:10px;border-radius:9px}.kwObserved p{margin:8px 0;font-size:12px}#kwForm{scroll-margin-top:80px}#kwForm[hidden]{display:none!important}#kwMetrics{margin:12px 0}
+
+/* Compact owner ranking navigation; scoped to the private dashboard. */
+#kwRankingHistory .rankTileGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+#kwRankingHistory .rankTile{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:12px;min-height:92px;text-align:left;background:#fff;color:var(--ink,#103947);border:1px solid #d9e5e4;border-radius:12px;box-shadow:none;white-space:normal}
+#kwRankingHistory .rankTile[aria-pressed="true"]{border-color:#11687b;background:#eaf5f5;box-shadow:inset 0 0 0 1px #11687b}
+#kwRankingHistory .rankTile:focus-visible{outline:3px solid #11687b;outline-offset:2px}
+#kwRankingHistory .rankTileLabel{font-size:.82rem;font-weight:600}
+#kwRankingHistory .rankTile strong{font-size:1.45rem;line-height:1.15;font-variant-numeric:tabular-nums}
+#kwRankingHistory .rankTileHint{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;color:#526e74;gap:4px}
+#kwRankingHistory .rankTileHint span{font-size:1.25rem;line-height:.8}
+#kwRankingHistory .rankGroupPanel{border:1px solid #d9e5e4;border-radius:12px;padding:12px;scroll-margin-top:80px}
+#kwRankingHistory [hidden]{display:none!important}
+#kwRankingHistory .rankKeywordRow{border-bottom:1px solid #e3eceb;margin:0;padding:0}
+#kwRankingHistory .rankKeywordRow>summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:11px 2px}
+#kwRankingHistory .rankKeywordRow>summary::-webkit-details-marker{display:none}
+#kwRankingHistory .rankKeywordRow>summary::after{content:"›";font-size:1.35rem;color:#11687b}
+#kwRankingHistory .rankKeywordRow[open]>summary::after{transform:rotate(90deg)}
+#kwRankingHistory .rankKeywordMain{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
+#kwRankingHistory .rankKeywordMain strong{font-size:.9rem}
+#kwRankingHistory .rankKeywordMain small,#kwRankingHistory .rankKeywordPosition small{font-size:.73rem;color:#526e74}
+#kwRankingHistory .rankKeywordPosition{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0}
+#kwRankingHistory .rankKeywordPosition strong{font-variant-numeric:tabular-nums}
+#kwRankingHistory .rankKeywordBody{padding:0 6px 12px;font-size:.87rem}
+#kwRankingHistory .rankKeywordBody p{margin:7px 0}
+#kwRankingHistory .rankPath{overflow-wrap:anywhere}
+#kwRankingHistory .rankPagination{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:12px}
+#kwRankingHistory #rankDetail{margin-top:12px;scroll-margin-top:80px}
+@media(max-width:600px){#kwRankingHistory .rankTileGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#kwRankingHistory .rankTile{padding:10px;min-height:86px}#kwRankingHistory .rankGroupPanel{padding:9px}#kwRankingHistory .rankPagination button{font-size:.75rem;padding:7px}}

@@ -2369,26 +2369,58 @@ function kwEdit(item=null){
  $("#kwHeading").textContent=item?"Edit · "+item.keyword:"Tambah keyword manual";$("#kwHeading").focus({preventScroll:true});kwForm.scrollIntoView({block:"start"});say("#kwEditFeedback","",true);
 }
 
-let rankData=null,rankGeneration=0,rankDetailGeneration=0;
+let rankData=null,rankGeneration=0,rankDetailGeneration=0,rankGroup=null,rankPage=0;
+const rankPageSize=10;
+const rankGroupNames={targets:"Keyword target",measured:"Pasangan terukur",top10:"Posisi 1–10",quick:"Posisi 11–30",unmapped:"Belum dipetakan"};
 const rankFmt=x=>x==null?"N/A":Number(x).toFixed(1);
 const rankPeriodLabel=p=>p==="24h"?"24 jam sementara":p==="28d:final"?"28 hari final":"7 hari sementara";
 const rankRange=r=>r?(r.start_hour&&r.end_hour?r.start_hour+" – "+r.end_hour:r.start+" – "+r.end+" (Pacific)"):"N/A";
+const rankMeasured=x=>typeof x.position==="number"&&Number.isFinite(x.position)&&x.position>=1&&x.path&&x.impressions>0;
+const rankPairKey=x=>String(x.keyword).normalize("NFKC").trim().toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g," ")+"|"+x.path;
+function rankGroups(items){
+ const indexed=items.map((x,i)=>({...x,i})),targets=indexed.filter(x=>x.kind==="TARGET"),seen=new Set();
+ const measured=indexed.filter(x=>{if(!rankMeasured(x))return false;const k=rankPairKey(x);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>a.position-b.position||b.impressions-a.impressions);
+ return {targets,measured,top10:measured.filter(x=>x.position<=10),quick:measured.filter(x=>x.position>10&&x.position<=30),unmapped:targets.filter(x=>!x.path)};
+}
+function closeRankDetail(){++rankDetailGeneration;$("#rankDetail").hidden=true;$("#rankGraph").innerHTML="";$("#rankPoints").innerHTML="";}
+function closeRankGroup(){rankGroup=null;rankPage=0;$("#rankSearch").value="";closeRankDetail();renderRankDashboard();}
+function openRankGroup(group){
+ if(!rankData||!Object.hasOwn(rankGroupNames,group))return;
+ rankGroup=group;rankPage=0;$("#rankSearch").value="";closeRankDetail();renderRankDashboard();
+ $("#rankGroupPanel").scrollIntoView({block:"start"});
+}
 function renderRankDashboard(){
+ const groups=rankGroups(rankData?.items||[]);
+ for(const [group,name] of Object.entries(rankGroupNames)){
+  const btn=$("#rankGroup-"+group);
+  btn.disabled=!rankData;
+  btn.setAttribute("aria-pressed",String(rankGroup===group&&!!rankData));
+  $("#rankCount-"+group).textContent=rankData?String(groups[group].length):"—";
+ }
+ $("#rankGroupPanel").hidden=!rankData||!rankGroup;
+ $("#rankChoose").hidden=!rankData||!!rankGroup;
+ if(!rankData||!rankGroup){$("#rankList").innerHTML="";$("#rankPagination").hidden=true;}
  if(!rankData)return;
- const {items,counts,checked_at,range,status,fallback,cache_status,truncated}=rankData;
- $("#rankStatus").textContent="Google Search Console · "+rankPeriodLabel(rankData.period)+" · "+rankRange(range)+" · diperiksa "+(checked_at||"N/A")+" · "+status+(fallback?" · laporan tersimpan sebelumnya (cache "+cache_status+")":"")+(truncated?" · hasil terbatas, bukan semua pencarian":"");
- $("#rankMetrics").innerHTML=[["Keyword target",counts.targets],["Pasangan terukur",counts.observed],["Posisi 1–10",counts.top10],["Posisi 11–30",counts.quick],["Belum dipetakan",counts.unmapped]].map(([k,v])=>'<div class="panel"><small>'+esc(k)+'</small><h3>'+esc(v)+'</h3></div>').join("");
- const q=$("#rankSearch").value.toLowerCase().trim(),filter=$("#rankFilter").value||"all",visible=items.map((x,i)=>({...x,i})).filter(x=>(!q||(x.keyword+" "+(x.path||"")).toLowerCase().includes(q))&&(filter==="all"||filter==="top10"&&x.position!=null&&x.position<=10||filter==="quick"&&x.position>10&&x.position<=30||filter==="missing"&&x.position==null||filter==="unmapped"&&x.kind==="TARGET"&&!x.target_path));
+ const {checked_at,range,status,fallback,cache_status,truncated}=rankData;
+ $("#rankStatus").textContent="GSC · "+rankPeriodLabel(rankData.period)+" · "+rankRange(range)+" · diperiksa "+(checked_at||"N/A")+" · "+status+(fallback?" · laporan tersimpan sebelumnya ("+cache_status+")":"")+(truncated?" · hasil terbatas":"");
+ if(!rankGroup)return;
+ const all=groups[rankGroup],q=$("#rankSearch").value.toLowerCase().trim(),visible=all.filter(x=>!q||(x.keyword+" "+(x.path||"")).toLowerCase().includes(q));
+ const pages=Math.max(1,Math.ceil(visible.length/rankPageSize));rankPage=Math.min(rankPage,pages-1);
+ const from=rankPage*rankPageSize,to=Math.min(from+rankPageSize,visible.length),page=visible.slice(from,to);
+ $("#rankGroupTitle").textContent=rankGroupNames[rankGroup]+" · "+all.length;
+ $("#rankGroupStatus").textContent=visible.length?(from+1)+"–"+to+" dari "+visible.length+(q?" hasil pencarian · "+all.length+" dalam kelompok":" keyword/pasangan"):"Tidak ada hasil dalam kelompok ini.";
  const labels={HOLD:"Pertahankan",EARLY:"Sinyal awal",SUPPORT:"Artikel pendukung",RECOVER:"Analisis pemulihan",MAP:"Petakan keyword",TECHNICAL:"Periksa teknis",NO_DATA:"Belum terukur",CHECK_INTENT:"Periksa intent/bahasa",REVIEW:"Analisis relevansi"};
- $("#rankList").innerHTML='<p class="feedback">'+visible.length+' hasil · target dan pasangan aktual dipisahkan.</p>'+visible.map(x=>'<article class="panel kwCard"><small>'+esc(x.kind==="TARGET"?"Target "+(x.locale||"").toUpperCase():"URL aktual GSC")+' · '+esc(labels[x.action]||x.action)+'</small><h4>'+esc(x.keyword)+'</h4><p style="overflow-wrap:anywhere">'+esc(x.path||"Belum dipetakan")+'</p><p><strong>Posisi '+esc(rankFmt(x.position))+'</strong> · '+esc(x.impressions??"N/A")+' impresi · '+esc(x.clicks??"N/A")+' klik · CTR '+esc(x.ctr==null?"N/A":rankFmt(x.ctr*100)+"%")+'</p><p>'+esc(x.recommendation)+'</p>'+(x.path?'<p><small>Index '+esc(x.indexing)+'</small></p>':'')+(x.competitor?'<details><summary>Bukti kompetitor tercatat</summary><p>'+esc(x.competitor.name+" · "+x.competitor.source+" · "+x.competitor.checked+" · "+x.competitor.scope)+'</p><p>'+esc(x.competitor.opportunity)+'</p></details>':'<p class="feedback">Belum ada bukti kompetitor yang sesuai.</p>')+(x.path?'<button type="button" class="outline small" data-rank-history="'+x.i+'">Lihat historis</button>':'')+'</article>').join("")+(visible.length?"":"<p>Tidak ada hasil pada filter ini.</p>");
+ $("#rankList").innerHTML=page.map(x=>'<details class="rankKeywordRow"><summary><span class="rankKeywordMain"><strong>'+esc(x.keyword)+'</strong><small>'+esc(x.kind==="TARGET"?"Target "+(x.locale||"").toUpperCase():"URL aktual GSC")+' · '+esc(labels[x.action]||x.action)+'</small></span><span class="rankKeywordPosition"><strong>'+esc(rankFmt(x.position))+'</strong><small>Posisi</small></span></summary><div class="rankKeywordBody"><p class="rankPath">'+esc(x.path||"Belum dipetakan")+'</p><p>'+esc(x.impressions??"N/A")+' impresi · '+esc(x.clicks??"N/A")+' klik · CTR '+esc(x.ctr==null?"N/A":rankFmt(x.ctr*100)+"%")+'</p><p>'+esc(x.recommendation)+'</p>'+(x.path?'<p><small>Index '+esc(x.indexing)+'</small></p>':'')+(x.competitor?'<details><summary>Bukti kompetitor tercatat</summary><p>'+esc(x.competitor.name+" · "+x.competitor.source+" · "+x.competitor.checked+" · "+x.competitor.scope)+'</p><p>'+esc(x.competitor.opportunity)+'</p></details>':'<p class="feedback">Belum ada bukti kompetitor yang sesuai.</p>')+(x.path?'<button type="button" class="outline small" data-rank-history="'+x.i+'">Lihat historis</button>':'')+'</div></details>').join("");
  $("#rankList").querySelectorAll("[data-rank-history]").forEach(b=>b.onclick=()=>void loadRankDetail(rankData.items[Number(b.dataset.rankHistory)]));
+ $("#rankPagination").hidden=pages<=1;
+ $("#rankPrev").disabled=rankPage===0;$("#rankNext").disabled=rankPage>=pages-1;$("#rankPageLabel").textContent=(rankPage+1)+" / "+pages;
 }
 async function loadRankDashboard(){
  if(!ownerSignedIn)return;
  const n=++rankGeneration,period=$("#rankPeriod").value||"7d:fresh";
- ++rankDetailGeneration;$("#rankDetail").hidden=true;$("#rankStatus").textContent="Memuat data Google tersimpan…";
+ rankData=null;rankPage=0;closeRankDetail();renderRankDashboard();$("#rankStatus").textContent="Memuat data Google tersimpan…";
  try{const data=await api("admin/seo/rank-history?"+new URLSearchParams({period}));if(n!==rankGeneration||!ownerSignedIn)return;if(!Array.isArray(data.items)||!data.counts)throw Error("Laporan ranking belum tersedia");rankData=data;renderRankDashboard();}
- catch(e){if(n===rankGeneration&&ownerSignedIn){rankData=null;$("#rankList").innerHTML="";$("#rankMetrics").innerHTML="";$("#rankStatus").textContent=e.message;}}
+ catch(e){if(n===rankGeneration&&ownerSignedIn){rankData=null;renderRankDashboard();$("#rankStatus").textContent=e.message;}}
 }
 function renderRankGraph(points){
  const measured=points.filter(x=>x.position!=null);
@@ -2411,8 +2443,12 @@ async function loadRankDetail(item){
 }
 $("#rankReload").onclick=()=>void loadRankDashboard();
 $("#rankPeriod").onchange=()=>void loadRankDashboard();
-$("#rankSearch").oninput=renderRankDashboard;
-$("#rankFilter").onchange=renderRankDashboard;
+for(const group of Object.keys(rankGroupNames))$("#rankGroup-"+group).onclick=()=>openRankGroup(group);
+$("#rankGroupClose").onclick=closeRankGroup;
+$("#rankDetailClose").onclick=closeRankDetail;
+$("#rankSearch").oninput=()=>{rankPage=0;closeRankDetail();renderRankDashboard();};
+$("#rankPrev").onclick=()=>{if(rankPage>0){--rankPage;closeRankDetail();renderRankDashboard();}};
+$("#rankNext").onclick=()=>{if(!$("#rankNext").disabled){++rankPage;closeRankDetail();renderRankDashboard();}};
 
 function drawRankReview(r){
  const status=$("#kwRankReviewStatus"),metrics=$("#kwRankReviewMetrics"),pairs=$("#kwRankReviewPairs"),pages=$("#kwRankReviewPages");
