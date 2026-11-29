@@ -221,7 +221,7 @@ test("dashboard boot and tab interactions execute in a browser-like DOM, includi
  const history={get state(){return entries[historyIndex]},get length(){return entries.length},replaceState(state){entries[historyIndex]=state;},pushState(state){entries.splice(historyIndex+1);entries.push(state);historyIndex++;},back(){if(historyIndex>0){historyIndex--;navListeners.popstate?.({state:entries[historyIndex]});}}};
  const context={...layoutModule,history,document,window:{addEventListener(k,v){navListeners[k]=v;},NusaLanguage:{defaults:()=>({}),resetCache(){},async apply(){}}},navigator:{},
   sessionStorage:{getItem:key=>session.get(key)||null,setItem:(key,val)=>session.set(key,val),removeItem:key=>session.delete(key)},
-  location:{href:"https://tour.example/",origin:"https://tour.example"},fetch:fakeFetch,Response,URL,
+  location:{href:"https://tour.example/",origin:"https://tour.example"},fetch:fakeFetch,Response,URL,URLSearchParams,
   Intl,Date,Number,Array,Object,Map,String,console,confirm:()=>true,prompt:()=>null};
  assert.doesNotThrow(()=>runInNewContext(app,context,{filename:"public/app.js"}),"app bootstrap must not crash before binding owner login");
  assert.equal(get("#adminArea").hidden,false,"Dashboard is the landing page; no public toggle needed");

@@ -115,7 +115,7 @@ test("repository release identity and guest assets stay aligned with current pro
  assert.ok(worker.includes('version:"'+pkg.version+'"'));
  assert.ok(smoke.includes('health.version!=="'+pkg.version+'"'));
  assert.ok(dashboard.includes('/app.js?v='+pkg.version+'&amp;rev=seo-rank-groups1"'));
- assert.ok(dashboard.includes('/dashboard.css?v='+pkg.version+'"'));
+ assert.ok(dashboard.includes('/dashboard.css?v='+pkg.version+'&amp;rev=rank-groups1"'));
  assert.ok(dashboard.includes("NPE STUDIO"));
  assert.ok(dashboard.includes("v3.36"));
  assert.ok(sw.includes("marketing-turism-public-v36"));
