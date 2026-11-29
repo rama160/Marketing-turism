@@ -138,7 +138,11 @@ const topics=[
  {key:"penida-viewpoints-access",title:"Choosing Nusa Penida viewpoints for different mobility needs",pattern:/penida|kelingking|diamond beach/,links:["west","east"],wiki:"Nusa Penida",match:/mobility|accessib|aksesibil|mobilitas/i},
  {key:"lembongan-mangrove-visit",title:"Lembongan mangrove visit versus snorkeling: planning your day",pattern:/mangrove|lembongan/,links:["lembongan"],wiki:"Nusa Lembongan",match:/mangrove.*snorkel|snorkel.*mangrove/i},
  {key:"penida-west-day-route",title:"Nusa Penida West Tour: how to plan a one-day route",pattern:/west|kelingking|broken beach/,links:["west"],wiki:"Nusa Penida",match:/west.*(?:one.day|1.day|route)|rute.*barat.*(?:1|satu) hari/i},
- {key:"gili-boat-planning",title:"Planning a Lembongan to Gili Islands transfer",pattern:/gili|boat|ferry/,links:["boat"],wiki:"Gili Islands",match:/gili.*transfer|transfer.*gili|gili.*perjalanan/i}
+ {key:"gili-boat-planning",title:"Planning a Lembongan to Gili Islands transfer",pattern:/gili|boat|ferry/,links:["boat"],wiki:"Gili Islands",match:/gili.*transfer|transfer.*gili|gili.*perjalanan/i},
+ {key:"penida-east-day-route",title:"Planning an East Nusa Penida tour: viewpoints or beach descents?",pattern:/east|diamond beach|atuh beach/,links:["east"],wiki:"Nusa Penida",match:/east.*(?:route|viewpoint|beach descent)|timur.*(?:rute|titik pandang)/i},
+ {key:"penida-manta-guide",title:"Manta Bay and Manta Point: questions to ask before snorkeling",pattern:/manta|snorkel/,links:["snorkeling"],wiki:"Nusa Penida",match:/manta.*(?:bay|point).*(?:point|bay)|manta.*questions/i},
+ {key:"lembongan-coastal-viewpoints",title:"Planning coastal viewpoints in Nusa Lembongan",pattern:/devil|dream beach|panorama point/,links:["lembongan"],wiki:"Nusa Lembongan",match:/lembongan.*coastal viewpoint|titik pandang.*lembongan/i},
+ {key:"penida-west-east-choice",title:"Choosing West or East Nusa Penida for your island tour",pattern:/west|east|barat|timur/,links:["island","west","east"],wiki:"Nusa Penida",match:/west.*(?:or|vs).*east|barat.*(?:atau|vs).*timur/i}
 ];
 function researchWeek(now){const d=new Date(now);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);}
 const catalogKeys={lembongan:"nusa-lembongan-island-tour",boat:"boat-ticket"};
@@ -251,6 +255,8 @@ export async function generateResearchArticle(db,env,{now=Date.now(),request=fet
   const rows=(await db.prepare("SELECT draft_json,published_json FROM seo_articles").all()).results||[];
   const used=(await db.prepare("SELECT topic FROM seo_research_runs WHERE status='DRAFT_CREATED' AND topic IS NOT NULL").all()).results||[];
   const usedKeys=new Set(used.map(x=>x.topic));
+  // Manual and AI drafts both count as already covered; do not create duplicate guides.
+  for(const row of rows){try{const d=JSON.parse(row.draft_json);if(d?._research?.topic&&d._review!=="REJECTED")usedKeys.add(d._research.topic);}catch{}}
   const titles=rows.flatMap(row=>[row.draft_json,row.published_json].filter(Boolean).map(x=>{const a=JSON.parse(x);return (a.title_en||"")+" "+(a.title_id||"");}));
   const catalog=(await db.prepare("SELECT slug,published_json FROM website_activities WHERE status='PUBLISHED' AND published_json IS NOT NULL").all()).results||[];
   const available=new Set(catalog.map(x=>x.slug));
@@ -258,7 +264,7 @@ export async function generateResearchArticle(db,env,{now=Date.now(),request=fet
   const questions=(await db.prepare("SELECT headline FROM growth_opportunities WHERE source='REDDIT_PUBLIC_RSS' AND discovered_at>=datetime('now','-14 days') ORDER BY discovered_at DESC LIMIT 100").all()).results||[];
   const keywordPriority=await keywordArticlePriorities(db);
   selected=topics.filter(t=>!usedKeys.has(t.key)&&!titles.some(x=>t.match.test(x))&&t.links.every(k=>!catalogKeys[k]||available.has(catalogKeys[k])))
-   .map(t=>({...t,signals:questions.filter(q=>t.pattern.test(String(q.headline).toLowerCase())).length})).sort((a,b)=>(keywordPriority[a.key]?.priority??2)-(keywordPriority[b.key]?.priority??2)||(keywordPriority[b.key]?.demand_min??-1)-(keywordPriority[a.key]?.demand_min??-1)||(keywordPriority[b.key]?.impressions??0)-(keywordPriority[a.key]?.impressions??0)||b.signals-a.signals)[0];
+   .map(t=>({...t,signals:questions.filter(q=>t.pattern.test(String(q.headline).toLowerCase())).length})).sort((a,b)=>(keywordPriority[a.key]?.priority??2)-(keywordPriority[b.key]?.priority??2)||(keywordPriority[b.key]?.rank_signal??0)-(keywordPriority[a.key]?.rank_signal??0)||(keywordPriority[b.key]?.demand_min??-1)-(keywordPriority[a.key]?.demand_min??-1)||(keywordPriority[b.key]?.impressions??0)-(keywordPriority[a.key]?.impressions??0)||b.signals-a.signals)[0];
   if(!selected)return await finish("NO_TOPIC","Tidak ada topik baru yang memenuhi syarat.");
   stage="SOURCE_UNAVAILABLE";
   const source=await collectArticleSource(selected.wiki,request);

@@ -1,3 +1,4 @@
+import {archiveRankReports,mapPublishedGuideKeywords} from "./seo-rank-history.mjs";
 // Rank monitoring is evidence-driven. No scraped rank, invented demand, or automatic content publication.
 const dayMs=86400000;
 const norm=s=>String(s??"").normalize("NFKC").toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g," ");
@@ -55,6 +56,9 @@ export async function refreshRankReview(db,paths,now=Date.now()){
  const read=async key=>{const r=await db.prepare("SELECT status,report_json FROM seo_performance_reports WHERE cache_key=?").bind(key).first();if(!r||!["DONE","PARTIAL"].includes(r.status))return null;return JSON.parse(r.report_json);};
  const final=await read("28d:final"),fresh7=await read("7d:fresh"),fresh24=await read("24h");
  const fresh=fresh7?.sections?.pairs?.status==="MEASURED"&&Date.parse(fresh7.checked_at)>now-2*dayMs?fresh7:fresh24;
+ // Use the existing owner-approved article publication as the sole automatic mapping trigger.
+ try{await mapPublishedGuideKeywords(db);}catch{console.error("SEO_GUIDE_MAPPING_UNAVAILABLE");}
+ try{await archiveRankReports(db,now);}catch{console.error("SEO_RANK_HISTORY_UNAVAILABLE");}
  const plans=(await db.prepare("SELECT keyword,normalized,locale,target_path,intent,active FROM seo_keyword_plans WHERE active=1").all()).results||[];
  const indexes=(await db.prepare("SELECT url,status FROM seo_indexing_checks").all()).results||[];
  let previousRows=[],previousPeriod=null;

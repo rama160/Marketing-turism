@@ -1,3 +1,4 @@
+import {readRankDashboard} from "./seo-rank-history.mjs";
 import {refreshRankReview} from "./seo-rank-agent.mjs";
 import {readIndexing,collectIndexing} from "./seo-indexing.mjs";
 import {keywordPaths,listKeywords,saveKeyword,runKeywordResearch,bootstrapKeywordResearch,readKeywordPerformance,collectKeywordPerformance,readKeywordPlanner,collectKeywordPlanner,listCompetitorEvidence,saveCompetitorEvidence} from "./seo-keywords.mjs";
@@ -288,6 +289,7 @@ async function route(req,env,ctx){
  }
  if(path==="/api/admin/seo/indexing"&&method==="GET")return json(await readIndexing(db,env));
  if(path==="/api/admin/seo/indexing"&&method==="POST")return json(await collectIndexing(db,env));
+ if(path==="/api/admin/seo/rank-history"&&method==="GET")return json(await readRankDashboard(db,await keywordPaths(db),Object.fromEntries(u.searchParams)));
  if(path==="/api/admin/seo/keywords"&&method==="GET")return json(await listKeywords(db,env));
  if(path==="/api/admin/seo/keywords"&&method==="POST")return json(await saveKeyword(db,await parse(req)),201);
  if(path==="/api/admin/seo/keywords/research"&&method==="POST")return json(await runKeywordResearch(db,env,{manual:true}));
