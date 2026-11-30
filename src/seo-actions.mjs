@@ -1,3 +1,4 @@
+import {readAudit} from "./seo-technical.mjs";
 import {readIntelligence} from "./seo-intelligence.mjs";
 const DAY=86400000;
 const parse=s=>{try{return JSON.parse(s)}catch{return null}};
@@ -15,10 +16,15 @@ export async function syncActions(db,env,paths,now=Date.now()){
  const r=await readIntelligence(db,env,paths,now),stamp=new Date(now).toISOString();
  // All pending recommendations are deduplicated. Owner-started and completed actions are retained.
  const writes=[];
+ let audit=null;try{audit=await readAudit(db,paths,now);}catch{}
+ const auditMap=new Map((audit?.items||[]).map(x=>[x.path,x]));
  for(const x of r.items){const topic=actionTopic(x),path=x.path||"";
-  writes.push(db.prepare("INSERT OR IGNORE INTO seo_action_items(id,plan_id,keyword,path,action,topic,recommendation,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'OPEN',?,?)").bind(crypto.randomUUID(),x.id,x.keyword,path,x.action,topic,x.recommendation,stamp,stamp));
+  const issues=(auditMap.get(path)?.issues||[]).slice(0,5),ctr=audit?.ctr?.find(c=>norm(c.keyword)===norm(x.keyword)&&c.path===path);
+  const recommendation=x.recommendation+(issues.length?" Audit teknis: "+issues.map(i=>i.code+" — "+i.detail).join("; ")+".":"")+(ctr?" CTR: "+ctr.reason:"");
+  writes.push(db.prepare("INSERT OR IGNORE INTO seo_action_items(id,plan_id,keyword,path,action,topic,recommendation,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'OPEN',?,?)").bind(crypto.randomUUID(),x.id,x.keyword,path,x.action,topic,recommendation,stamp,stamp));
   writes.push(db.prepare("UPDATE seo_action_items SET status='SUPERSEDED',version=version+1,updated_at=? WHERE plan_id=? AND status='OPEN' AND NOT(keyword=? AND path=? AND action=? AND topic=?)").bind(stamp,x.id,x.keyword,path,x.action,topic));
-  writes.push(db.prepare("UPDATE seo_action_items SET status='OPEN',recommendation=?,version=version+1,updated_at=? WHERE plan_id=? AND keyword=? AND path=? AND action=? AND topic=? AND status='SUPERSEDED'").bind(x.recommendation,stamp,x.id,x.keyword,path,x.action,topic));
+  writes.push(db.prepare("UPDATE seo_action_items SET status='OPEN',recommendation=?,version=version+1,updated_at=? WHERE plan_id=? AND keyword=? AND path=? AND action=? AND topic=? AND status='SUPERSEDED'").bind(recommendation,stamp,x.id,x.keyword,path,x.action,topic));
+  writes.push(db.prepare("UPDATE seo_action_items SET recommendation=?,version=version+1,updated_at=? WHERE plan_id=? AND keyword=? AND path=? AND action=? AND topic=? AND status='OPEN' AND recommendation<>?").bind(recommendation,stamp,x.id,x.keyword,path,x.action,topic,recommendation));
  }
  for(let i=0;i<writes.length;i+=45)await db.batch(writes.slice(i,i+45));
  await db.prepare("UPDATE seo_action_items SET status='SUPERSEDED',version=version+1,updated_at=? WHERE status='OPEN' AND plan_id NOT IN (SELECT id FROM seo_keyword_plans WHERE active=1)").bind(stamp).run();

@@ -215,6 +215,20 @@ export function compactMasterForTranslation(master){
  return {fields:{...master,body_en:out.join("\n\n")},compacted:true,original_segments:initial.length};
 }
 
+export function protectTranslationPlaces(lines){
+ const names=placeAliases.flat().sort((a,b)=>b.length-a.length);
+ const re=new RegExp(names.map(s=>s.replace(/[.*+?^$(){}|[\]\\]/g,"\\$&").replace(/'/g,"['’‘]")).join("|"),"gi");
+ const tokens=[];
+ const masked=lines.map((line,i)=>line.replace(re,name=>{const key="ZXPLACE"+String(tokens.length+1).padStart(3,"0")+"ZX";tokens.push({key,name,line:i+1});return key;}));
+ return {masked,tokens};
+}
+export function restoreTranslationPlaces(value,protectedPlaces){
+ if(typeof value!=="string")return null;
+ const lines=cleanAIText(value).split(/\n+/).filter(Boolean),map=new Map(protectedPlaces.tokens.map(t=>[t.key,t]));
+ const used=new Set();let valid=true;
+ const result=lines.map(line=>{const n=Number(/^\[(\d+)\] /.exec(line)?.[1]);return line.replace(/ZXPLACE\d+ZX/g,key=>{const t=map.get(key);if(!t||t.line!==n||used.has(key)){valid=false;return key;}used.add(key);return t.name;});}).join("\n");
+ return valid&&used.size===map.size?result:null;
+}
 export function readAlignedTranslation(value,master){
  const source=translationLines(master);
  if(typeof value!=="string")return {error:"respons terjemahan bukan teks"};
@@ -266,19 +280,23 @@ export function selectTitleArticle(title,available=new Set()){
  return {key:"manual-"+crypto.randomUUID().slice(0,12),title:t,links:verified,wiki:boat&&/\bgili\b/.test(lower)?"Gili Islands":lembongan||boat?"Nusa Lembongan":"Nusa Penida",signals:0};
 }
 
+export function canRepairArticle(row){
+ const detail=String(row?.detail||""),count=Number(/^Percobaan (\d+)\/3/.exec(detail)?.[1]||1);
+ return count<3&&!detail.includes("Pemulihan nama v4")&&((row?.status==="INVALID_DRAFT"&&detail.includes("Terlalu banyak bagian pada naskah induk")&&!detail.includes("Pemulihan format baris v3"))||(row?.status==="TRANSLATION_MISMATCH"&&detail.includes("nama destinasi")));
+}
 export async function generateResearchArticle(db,env,{now=Date.now(),request=fetch,manual=false,requestedTitle=null,repairFailedFormat=false}={}){
  if(env.SEO_ARTICLE_DRAFTS_ENABLED!=="true"||!env.AI)return {status:"DISABLED",detail:"Generator atau Workers AI tidak aktif."};
  const titleMode=requestedTitle!==null;
  let title="",titleJob=null;
  if(titleMode){title=String(requestedTitle).normalize("NFKC").trim().replace(/\s+/g," ");if(title.length<5||title.length>140||/[@<>]|https?:|www\.|[\u0000-\u001f]|\d{7,}/i.test(title))throw Error("Masukkan judul wisata 5–140 karakter tanpa URL atau data pribadi.");}
  const week=researchWeek(now);
- if(repairFailedFormat){const old=await db.prepare("SELECT status,detail FROM seo_research_runs WHERE week=?").bind(week).first();if(old?.status!=="INVALID_DRAFT"||!String(old.detail||"").includes("Terlalu banyak bagian pada naskah induk")||String(old.detail||"").includes("Pemulihan format baris v3"))return {status:"NO_FORMAT_REPAIR",detail:"Tidak ada kegagalan format baris yang perlu dipulihkan."};}
+ if(repairFailedFormat){const old=await db.prepare("SELECT status,detail FROM seo_research_runs WHERE week=?").bind(week).first();if(!canRepairArticle(old))return {status:"NO_FORMAT_REPAIR",detail:"Tidak ada kegagalan format/terjemahan yang memenuhi syarat pemulihan."};}
  const pending=await db.prepare("SELECT COUNT(*) AS n FROM seo_articles WHERE COALESCE(json_extract(draft_json,'$._review'),CASE WHEN published_json=draft_json THEN 'PUBLISHED' ELSE 'DRAFT' END) IN ('DRAFT','APPROVED')").first();
  if(!titleMode&&Number(pending?.n)>=2)return {status:"BACKLOG",detail:"Selesaikan review draft yang tersedia terlebih dahulu."};
  // The weekly row is an atomic lock; a legacy failed row counts as attempt 1.
  const maxAttempts=3;
  let attempt=1,recovery=false;
- const prefix=n=>"Percobaan "+n+"/"+maxAttempts+" · "+(repairFailedFormat?"Pemulihan format baris v3 · ":recovery?"Pemulihan format v2 · ":"");
+ const prefix=n=>"Percobaan "+n+"/"+maxAttempts+" · "+(repairFailedFormat?"Pemulihan nama v4 · ":recovery?"Pemulihan format v2 · ":"");
  if(titleMode){
   const day=new Date(now).toISOString().slice(0,10),key=title.toLowerCase();titleJob=crypto.randomUUID();
   const duplicate=await db.prepare("SELECT id FROM seo_articles WHERE lower(json_extract(draft_json,'$.title_en'))=? OR lower(json_extract(draft_json,'$.title_id'))=? OR lower(json_extract(draft_json,'$._research.requested_title'))=? LIMIT 1").bind(key,key,key).first();
@@ -295,7 +313,7 @@ export async function generateResearchArticle(db,env,{now=Date.now(),request=fet
   const count=Number(/^Percobaan (\d+)\/3/.exec(current?.detail||"")?.[1]||1);
   // One owner-triggered recovery for a previously exhausted invalid draft after this format fix.
   recovery=manual&&current?.status==="INVALID_DRAFT"&&count===maxAttempts&&!String(current.detail||"").includes("Pemulihan format v2");
-  const formatRetry=repairFailedFormat&&current?.status==="INVALID_DRAFT"&&count<maxAttempts&&String(current.detail||"").includes("Terlalu banyak bagian pada naskah induk")&&!String(current.detail||"").includes("Pemulihan format baris v3");
+  const formatRetry=repairFailedFormat&&canRepairArticle(current);
   if((!manual&&!formatRetry)||!retryable.includes(current?.status)||(count>=maxAttempts&&!recovery))return {status:"WEEK_LIMIT",detail:retryable.includes(current?.status)?(count>=maxAttempts?"Batas 3 percobaan riset minggu ini tercapai. "+(current.detail||""):"Riset gagal. Gunakan Riset & buat draft untuk mencoba ulang."):"Tidak ada riset tambahan minggu ini.",previous:current};
   attempt=recovery?maxAttempts:count+1;
   const retry=await db.prepare("UPDATE seo_research_runs SET status='RUNNING',detail=? WHERE week=? AND status=? AND detail IS ?").bind(prefix(attempt)+"Riset ulang sedang berlangsung.",week,current.status,current.detail??null).run();
@@ -363,16 +381,19 @@ export async function generateResearchArticle(db,env,{now=Date.now(),request=fet
   if(compacted.compacted)repairs.push({language:"en",reason:"Merged hard-wrapped prose without truncation",original_segments:compacted.original_segments,final_segments:translationLines(master.fields).length});
   const sourceLines=translationLines(master.fields);
   if(sourceLines.length>24)return await finish("INVALID_DRAFT","Terlalu banyak bagian pada naskah induk; tidak disimpan.",selected.key);
-  const numbered=sourceLines.map((line,i)=>"["+(i+1)+"] "+line).join("\n");
+  const protectedPlaces=protectTranslationPlaces(sourceLines);
   let translation={error:"belum diterjemahkan"};
   for(let pass=0;pass<2;pass++){
    stage="AI_UNAVAILABLE";
+   const lines=pass?protectedPlaces.masked:sourceLines;
+   const numbered=lines.map((line,i)=>"["+(i+1)+"] "+line).join("\n");
    const result=await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast",{max_tokens:2000,temperature:0.1,messages:[
-    {role:"system",content:"Translate the numbered English lines into fluent, conversational Indonesian for travellers (natural word order, not stiff literal translation), faithfully, not rewriting. Return exactly one line per input, beginning with the same [n] marker. Keep all numbers, place names, facts, negation, optional conditions, day order and ## headings. Do not add or omit anything. No commentary, HTML, URLs or markdown fences."+(pass?" Previous translation failed structural checks; preserve each marker, digit, destination and heading exactly.":"")},
+    {role:"system",content:"Translate the numbered English lines into fluent, conversational Indonesian for travellers (natural word order, not stiff literal translation), faithfully, not rewriting. Return exactly one line per input, beginning with the same [n] marker. Keep all numbers, place names, facts, negation, optional conditions, day order and ## headings. Do not add or omit anything. No commentary, HTML, URLs or markdown fences."+(pass?" Previous translation failed structural checks. Each ZXPLACE...ZX token is a protected proper name: copy it exactly once on the same numbered line. Preserve all markers, digits, heading and meaning.":"")},
     {role:"user",content:numbered}
    ]});
    stage="TRANSLATION_MISMATCH";
-   translation=readAlignedTranslation(result?.response,master.fields);
+   const restored=pass?restoreTranslationPlaces(result?.response,protectedPlaces):result?.response;
+   translation=readAlignedTranslation(restored,master.fields);
    if(!translation.error)break;
   }
   if(translation.error)return await finish("TRANSLATION_MISMATCH",translation.error+"; tidak menyimpan artikel yang tidak selaras.",selected.key);

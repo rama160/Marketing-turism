@@ -1,0 +1,10 @@
+import {inspectDocument,indexingInventory,summarizeAudit} from "../src/seo-technical.mjs";
+const root="https://nusapenidaexperiences.com",account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+if(!account||!token)throw Error("Cloudflare credentials unavailable");
+const res=await fetch(root+"/sitemap.xml",{redirect:"error",signal:AbortSignal.timeout(15000)});if(!res.ok)throw Error("Sitemap HTTP "+res.status);
+const items=indexingInventory(await res.text()).slice(0,200);if(!items.length)throw Error("No public URLs in sitemap");
+const stamp=new Date().toISOString(),rows=[];
+for(const item of items){const start=Date.now();let row;try{const r=await fetch(item.url,{redirect:"manual",signal:AbortSignal.timeout(15000)});row=inspectDocument(item.url,await r.text(),{status:r.status,headers:Object.fromEntries(r.headers),elapsed:Date.now()-start});}catch{row={path:new URL(item.url).pathname,url:item.url,status:null,issues:[{code:"AUDIT_REQUEST",severity:"HIGH",detail:"Pemeriksaan jaringan gagal."}],links:[],alternates:[]};}rows.push({...row,checked_at:stamp});}
+for(let i=0;i<rows.length;i+=20){const batch=rows.slice(i,i+20).map(r=>({sql:"INSERT INTO seo_technical_checks(path,checked_at,report_json) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET checked_at=excluded.checked_at,report_json=excluded.report_json WHERE excluded.checked_at>=seo_technical_checks.checked_at",params:[r.path,stamp,JSON.stringify(r)]}));const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+account+"/d1/database/d2409026-8e01-43b0-8e4c-8fa0617f45dc/query",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({batch}),signal:AbortSignal.timeout(20000)});const body=await r.json();if(!r.ok||!body.success||body.result?.some(x=>!x.success))throw Error("Audit database write failed (HTTP "+r.status+")");}
+const report=summarizeAudit(items.map(x=>new URL(x.url).pathname),rows);
+console.log(JSON.stringify({checked:report.checked,total:report.total,high:report.high,medium:report.medium,issues:report.items.filter(x=>x.issues.length).map(x=>({path:x.path,issues:x.issues.map(i=>i.code)}))}));

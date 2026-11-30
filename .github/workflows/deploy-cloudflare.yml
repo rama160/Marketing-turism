@@ -56,6 +56,7 @@ jobs:
           npx --yes wrangler@4 d1 execute marketing-turism-db --remote --file=database/migrations/0035_seo_intelligence.sql
           npx --yes wrangler@4 d1 execute marketing-turism-db --remote --file=database/migrations/0036_seo_action_manager.sql
           npx --yes wrangler@4 d1 execute marketing-turism-db --remote --file=database/migrations/0037_seo_mapping_repair.sql
+          npx --yes wrangler@4 d1 execute marketing-turism-db --remote --file=database/migrations/0038_seo_technical.sql
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -65,6 +66,12 @@ jobs:
           python3 scripts/optimize-photos.py --responsive-public
       - name: Deploy Worker + assets
         run: npx --yes wrangler@4 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Audit live public SEO documents (read-only website; private audit records)
+        run: node scripts/seo-live-audit.mjs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

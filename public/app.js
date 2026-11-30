@@ -2505,6 +2505,19 @@ $("#seoActionReload").onclick=()=>void loadSeoActions();
 $("#seoActionSync").onclick=async()=>{const b=$("#seoActionSync");if(b.disabled)return;b.disabled=true;try{await loadSeoActions(true);}finally{b.disabled=false;}};
 $("#seoSerpCheck").onclick=async()=>{const b=$("#seoSerpCheck");if(!ownerSignedIn||b.disabled)return;b.disabled=true;try{const r=await api("admin/seo/intelligence/serp-check","POST",{});say("#seoSerpCheckStatus",r.status+" · "+(r.attempted||0)+" permintaan, "+(r.saved||0)+" hasil tersimpan.",r.status==="DONE");await loadIntelligence();}catch(e){say("#seoSerpCheckStatus",e.message);}finally{b.disabled=false;}};
 
+let seoAuditGeneration=0;
+async function loadSeoAudit(run=false){
+ if(!ownerSignedIn)return;const n=++seoAuditGeneration;
+ try{if(run)await api("admin/seo/technical","POST",{});const r=await api("admin/seo/technical");if(n!==seoAuditGeneration||!ownerSignedIn)return;
+ $("#seoAuditStatus").textContent=r.notice;
+ $("#seoAuditMetrics").innerHTML=[["Diperiksa",r.checked+"/"+r.total],["Masalah tinggi",r.high],["Perlu tinjau",r.medium],["Peluang CTR",r.ctr.length]].map(([k,v])=>'<div class="panel"><small>'+esc(k)+'</small><h4>'+esc(v)+'</h4></div>').join("");
+ pageKeywordRows("#seoAuditIssues",r.items.filter(x=>x.issues.length||!x.checked_at).map(x=>'<details class="panel kwCard"><summary><strong>'+esc(x.path)+'</strong> · '+esc(x.checked_at?x.issues.length+" catatan":"Belum diperiksa")+'</summary><p>HTTP '+esc(x.status??"N/A")+' · tautan masuk teramati '+esc(x.inbound??"N/A")+'</p>'+x.issues.map(y=>'<p>'+esc(y.severity+" · "+y.code+" · "+y.detail)+'</p>').join("")+'</details>'),{empty:"Tidak ada masalah pada hasil pemeriksaan yang tersedia."});
+ pageKeywordRows("#seoAuditCtr",r.ctr.map(x=>'<p>'+esc(x.keyword+" · "+x.path+" · "+x.impressions+" impresi · "+x.reason)+'</p>'),{empty:"Belum ada peluang CTR yang memenuhi ambang data."});
+ $("#seoAuditConversion").innerHTML='<p>'+esc(r.conversion.note)+'</p>'+r.conversion.totals.map(x=>'<p><strong>'+esc(x.entity)+'</strong>: '+esc(x.rows.map(y=>y.status+" "+y.n).join(" · ")||"Belum tercatat")+'</p>').join("");
+ }catch(e){if(n===seoAuditGeneration&&ownerSignedIn)say("#seoAuditStatus",e.message);}
+}
+$("#seoAuditReload").onclick=()=>void loadSeoAudit();
+$("#seoAuditRun").onclick=async()=>{const b=$("#seoAuditRun");if(b.disabled)return;b.disabled=true;try{await loadSeoAudit(true);await loadSeoActions();}finally{b.disabled=false;}};
 function drawRankReview(r){
  const status=$("#kwRankReviewStatus"),metrics=$("#kwRankReviewMetrics"),pairs=$("#kwRankReviewPairs"),pages=$("#kwRankReviewPages");
  if(!r){status.textContent="Belum ada review otomatis. Periksa setelah siklus agen berikutnya.";metrics.innerHTML="";pairs.innerHTML="";pages.innerHTML="";return;}
@@ -2679,7 +2692,7 @@ async function loadKeywords(){
  try{
   const result=await api("admin/seo/keywords");
   if(!Array.isArray(result.plans)||!Array.isArray(result.paths)||!Array.isArray(result.observations))throw Error("Respons riset tidak lengkap. Muat ulang dashboard.");
-  kwData=result;renderKeywords();renderPublicSources();void loadRankDashboard();void loadIntelligence();void loadSeoActions();void loadKeywordPerformance();void loadPlannerReport();void loadCompetitors();say("#kwFeedback","",true);return true;
+  kwData=result;renderKeywords();renderPublicSources();void loadRankDashboard();void loadIntelligence();void loadSeoActions();void loadSeoAudit();void loadKeywordPerformance();void loadPlannerReport();void loadCompetitors();say("#kwFeedback","",true);return true;
  }catch(e){say("#kwStatus","Gagal memuat riset.",false);say("#kwFeedback",e.message);return false;}
 }
 $("#kwNew").onclick=()=>kwEdit();

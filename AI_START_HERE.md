@@ -1,3 +1,6 @@
+## Technical SEO and article quality
+- 0038 technical checks, live audit on deployment and rolling hourly first-party checks, strategy dashboard with pagination, evidence appended to open actions. CTR final threshold 30 impressions/Top10/no clicks; CRM counts are not organic attribution, GA4 read absent. Destination tokens in translation retry with strict validation; remaining attempt only. No public mutation, backlinks or SERP. Verify production audit and draft.
+
 ## SEO operational remediation
 - Migration 0037 guarded mapping of 3 relevant terms. Three remaining unmapped: access guide ID/EN, Lembongan snorkeling booking page. Do not force unrelated URLs. One bounded automatic recovery of failed excessive-line weekly draft, with intact text and bilingual validation. Action workspace bootstrap on existing hourly cron. No external SERP, public edits or backlinks.
 

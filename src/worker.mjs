@@ -1,3 +1,4 @@
+import {readAudit,collectAudit,indexingInventory} from "./seo-technical.mjs";
 import {syncActions,listActions,updateAction} from "./seo-actions.mjs";
 import {readIntelligence,refreshIntelligence,collectLicensedSerp,saveManualSerp} from "./seo-intelligence.mjs";
 import {readRankDashboard} from "./seo-rank-history.mjs";
@@ -291,6 +292,8 @@ async function route(req,env,ctx){
  }
  if(path==="/api/admin/seo/indexing"&&method==="GET")return json(await readIndexing(db,env));
  if(path==="/api/admin/seo/indexing"&&method==="POST")return json(await collectIndexing(db,env));
+ if(path==="/api/admin/seo/technical"&&method==="GET"){const sitemap=await route(new Request("https://nusapenidaexperiences.com/sitemap.xml"),env,ctx);return json(await readAudit(db,indexingInventory(await sitemap.text()).map(x=>new URL(x.url).pathname)));}
+ if(path==="/api/admin/seo/technical"&&method==="POST"){const sitemap=await route(new Request("https://nusapenidaexperiences.com/sitemap.xml"),env,ctx);const paths=indexingInventory(await sitemap.text()).map(x=>new URL(x.url).pathname);const result=await collectAudit(db,paths,url=>route(new Request(url),env,ctx),{limit:8});await syncActions(db,env,await keywordPaths(db));return json(result);}
  if(path==="/api/admin/seo/actions"&&method==="GET")return json(await listActions(db));
  if(path==="/api/admin/seo/actions"&&method==="POST")return json(await syncActions(db,env,await keywordPaths(db)));
  const actionMatch=path.match(/^\/api\/admin\/seo\/actions\/([0-9a-f-]{36})$/);
@@ -921,6 +924,8 @@ export default {
    // Bootstrap the new action workspace once per day; bounded format recovery uses the existing weekly lock.
    try{const today=new Date().toISOString().slice(0,10);if(!await env.DB.prepare("SELECT day FROM seo_intelligence_runs WHERE day=?").bind(today).first()){await syncActions(env.DB,env,await keywordPaths(env.DB));await refreshIntelligence(env.DB,env,await keywordPaths(env.DB));}}
    catch(_){console.error("SEO_ACTION_BOOTSTRAP_UNAVAILABLE");}
+   try{const sitemap=await route(new Request("https://nusapenidaexperiences.com/sitemap.xml"),env,ctx);await collectAudit(env.DB,indexingInventory(await sitemap.text()).map(x=>new URL(x.url).pathname),url=>route(new Request(url),env,ctx),{limit:4});}
+   catch(_){console.error("SEO_TECHNICAL_AUDIT_UNAVAILABLE");}
    try{await generateResearchArticle(env.DB,env,{repairFailedFormat:true});}
    catch(_){console.error("SEO_FORMAT_REPAIR_UNAVAILABLE");}
    // Reuse existing hourly trigger; discovery is bounded to once per two hours.
