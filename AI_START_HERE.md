@@ -1,3 +1,6 @@
+## Fixed 5-step execution
+Article completion and factual review, remaining keyword mapping, Lighthouse lab performance and fixes, Action Manager execution, re-audit. No additional integration/menus. Field CWV not inferred from lab. No publication without owner approval. No SERP/backlink activity or new paid services.
+
 ## Technical SEO and article quality
 - 0038 technical checks, live audit on deployment and rolling hourly first-party checks, strategy dashboard with pagination, evidence appended to open actions. CTR final threshold 30 impressions/Top10/no clicks; CRM counts are not organic attribution, GA4 read absent. Destination tokens in translation retry with strict validation; remaining attempt only. No public mutation, backlinks or SERP. Verify production audit and draft.
 
