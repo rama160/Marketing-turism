@@ -233,3 +233,13 @@ test("public guide index renders published covers, localized card links, owner o
  assert.match(fallback,/seoGuidePlaceholder/);assert.doesNotMatch(fallback,/seoGuidePhoto/);
  assert.match(renderArticlePage([],"en","https://example.com"),/Travel guides are coming soon/);
 });
+
+test("owner title AI makes bilingual unpublished draft outside weekly auto quota",async()=>{
+ const {DatabaseSync}=await import("node:sqlite");const {readFileSync}=await import("node:fs");const {generateResearchArticle,listArticles,publishedArticles}=await import("../src/seo-articles.mjs");
+ const sqlite=new DatabaseSync(":memory:");sqlite.exec("CREATE TABLE website_media(id TEXT PRIMARY KEY); CREATE TABLE website_activities(slug TEXT,status TEXT,published_json TEXT);CREATE TABLE growth_opportunities(headline TEXT,source TEXT,discovered_at TEXT);");
+ sqlite.exec(readFileSync("database/migrations/0026_seo_articles.sql","utf8"));sqlite.exec(readFileSync("database/migrations/0036_seo_action_manager.sql","utf8"));
+ const db={prepare(sql){const stmt=sqlite.prepare(sql);const wrap=args=>({first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),run:async()=>({meta:{changes:stmt.run(...args).changes}})});return {...wrap([]),bind:(...args)=>wrap(args)}} ,async batch(stmts){for(const s of stmts)await s.run();}};
+ const env={SEO_ARTICLE_DRAFTS_ENABLED:"true",AI:{run:async(model,config)=>{if(!config.response_format)return translateFixture(config);const facts=JSON.parse(config.messages[1].content);assert.equal(facts.requested_title,"Tips snorkeling Nusa Penida");return {response:JSON.stringify({...draft,body_en:"Practical travel advice. ".repeat(40)})};}}};
+ const options={now:Date.UTC(2026,10,30),requestedTitle:"Tips snorkeling Nusa Penida",request:async()=>({ok:true,json:async()=>({query:{pages:[{title:"Nusa Penida",extract:"Island background and factual geography for editorial research. ".repeat(3)}]}})})};
+ try{const result=await generateResearchArticle(db,env,options);assert.equal(result.status,"DRAFT_CREATED");const items=(await listArticles(db)).items;assert.equal(items[0].research.origin,"OWNER_TITLE");assert.equal(items[0].research.requested_title,options.requestedTitle);assert.equal(items[0].review_state,"DRAFT");assert.equal((await publishedArticles(db)).length,0);assert.equal((await generateResearchArticle(db,env,options)).status,"DUPLICATE");assert.equal(sqlite.prepare("SELECT count(*) AS n FROM seo_research_runs").get().n,0);}finally{sqlite.close();}
+});

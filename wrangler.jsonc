@@ -63,7 +63,7 @@
     "META_APPROVED_AUTOPOST_ENABLED": "true",
     "GROWTH_PUBLIC_RESEARCH_ENABLED": "true",
     "SEO_ARTICLE_DRAFTS_ENABLED": "true",
-    "SEO_SERP_ENABLED": "false",
+    "SEO_SERP_ENABLED": "true",
     "SEO_SERP_AUTHORIZED": "false",
     "SEO_SERP_FREE_HARD_CAP": "false",
     "SEO_SERP_COUNTRY": "ID",

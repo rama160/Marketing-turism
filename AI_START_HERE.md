@@ -1,3 +1,6 @@
+## 30 November 2026 — Action manager and AI from title
+- SEO Intelligence directly prioritizes eligible auto article and stores recommendation, bilingual draft by owner title uses same validation, 2 title attempts/day separate from weekly automatic cap, review/cover/publish manual. Actions sync daily, owner state and comparable outcome (not causal). SERP activation requested, flag true but authorization/free cap gates remain false, no credential names present; no external calls. Competitor audit limited to actual recorded title/URL and evidence; full permitted page audit pending. Migration 0036; verify CI/deploy. No backlink or public content mutation.
+
 ## 30 November 2026 — Keyword workspace UX
 - Single-view eight-section navigation and paginated lists, history-aware menu switching, manual SERP under Competitor & SERP; no API/database/public changes. Release seo-keyword-workspace1.
 

@@ -2201,7 +2201,7 @@ function editSeoArticle(item=null){
  for(const input of seoForm.querySelectorAll('[name="links"]'))input.checked=(draft.links||[]).includes(input.value);
  $("#seoUrl").textContent=item?"URL tetap: /id/articles/"+item.slug+" · /en/articles/"+item.slug:"URL dibuat saat simpan draft.";
  const evidence=item?.research;
- $("#seoResearchEvidence").innerHTML=evidence?'<small>Riset otomatis · '+esc(evidence.research_date||"")+'</small><p>'+esc(evidence.keyword||"")+' · sinyal pertanyaan publik: '+esc(String(evidence.public_question_signals??0))+' (bukan volume pencarian)</p><p>'+(evidence.sources||[]).map(u=>'<span>'+esc(u)+'</span>').join(" · ")+'</p><p>'+esc(evidence.source_kind==="REVIEWED_REFERENCE"?"Referensi cadangan ditinjau "+(evidence.source_checked_at||"")+"; pengambilan sumber daring gagal.":evidence.source_kind?"Sumber daring: "+evidence.source_kind:"") +'</p><p>Periksa kesamaan makna kedua bahasa, fakta dan cover sebelum Setujui.</p>':"";
+ $("#seoResearchEvidence").innerHTML=evidence?'<small>'+esc(evidence.origin==="OWNER_TITLE"?"AI dari judul owner":evidence.intelligence?"Riset SEO Intelligence":"Riset otomatis")+' · '+esc(evidence.research_date||"")+'</small><p>'+esc(evidence.keyword||"")+' · sinyal pertanyaan publik: '+esc(String(evidence.public_question_signals??0))+' (bukan volume pencarian)</p><p>'+(evidence.sources||[]).map(u=>'<span>'+esc(u)+'</span>').join(" · ")+'</p><p>'+esc(evidence.source_kind==="REVIEWED_REFERENCE"?"Referensi cadangan ditinjau "+(evidence.source_checked_at||"")+"; pengambilan sumber daring gagal.":evidence.source_kind?"Sumber daring: "+evidence.source_kind:"") +'</p><p>Periksa kesamaan makna kedua bahasa, fakta dan cover sebelum Setujui.</p>':"";
  drawSeoCover();
  $("#seoEditorHeading").focus({preventScroll:true});seoForm.scrollIntoView({block:"start",behavior:"instant"});
 }
@@ -2291,7 +2291,15 @@ $("#seoResearch").onclick=async()=>{
  try{const result=await api("admin/website/articles/research","POST",{});await loadSeoArticles();$("#seoFilter").value="review";drawSeoList();say("#seoFeedback",result.detail||result.status,["DRAFT_CREATED","RUNNING"].includes(result.status));}
  catch(e){say("#seoFeedback",e.message);}finally{b.disabled=false;}
 };
-$("#seoNew").onclick=()=>editSeoArticle();
+$("#seoNew").onclick=()=>{$("#seoTitlePanel").hidden=false;$("#seoTitlePanel").scrollIntoView({block:"start"});};
+$("#seoBlank").onclick=()=>{if(!$("#seoTitleGenerate").disabled){$("#seoTitlePanel").hidden=true;editSeoArticle();}};
+$("#seoTitleClose").onclick=()=>{if(!$("#seoTitleGenerate").disabled)$("#seoTitlePanel").hidden=true;};
+$("#seoTitleGenerate").onclick=async()=>{
+ if(!ownerSignedIn||$("#seoTitleGenerate").disabled)return;
+ const title=$("#seoTitleInput").value.trim();if(title.length<5){say("#seoTitleStatus","Masukkan judul wisata.");return;}
+ const b=$("#seoTitleGenerate");b.disabled=true;say("#seoTitleStatus","AI sedang menyusun draf bilingual…",true);
+ try{const r=await api("admin/website/articles/generate-title","POST",{title});if(!ownerSignedIn)return;say("#seoTitleStatus",r.detail||r.status,r.status==="DRAFT_CREATED");if(r.status==="DRAFT_CREATED"){await loadSeoArticles();$("#seoFilter").value="review";drawSeoList();$("#seoTitlePanel").hidden=true;$("#seoTitleInput").value="";const item=seoItems.find(a=>a.id===r.id);if(item)editSeoArticle(item);say("#seoFeedback","Draft AI tersimpan. Review, pilih cover dan setujui sebelum publish.",true);}}catch(e){say("#seoTitleStatus",e.message);}finally{b.disabled=false;}
+};
 $("#seoCoverFile").onchange=()=>{
  const file=$("#seoCoverFile").files?.[0];
  if(file)say("#seoCoverFeedback",file.name+" · "+Math.ceil(file.size/1024)+" KB. Konfirmasi hak dan tekan Upload.",true);
@@ -2457,11 +2465,11 @@ let intelData=null,intelPage=0,intelGeneration=0;
 const intelLabels={PROTECT:"Top 10 stabil",EARLY_TOP10:"Top 10 sementara",QUICK_WIN:"Peluang Top 10",CHECK_INTENT:"Periksa intent / URL",SUPPORT:"Artikel pendukung",MAP:"Pemetaan",NO_DATA:"Belum terukur",RECOVER:"Pemulihan",TECHNICAL:"Teknis",SERP_VISIBLE:"SERP terlihat"};
 function drawIntelligence(){
  if(!intelData)return;const r=intelData,c=r.counts,p=r.provider;
- $("#intelStatus").textContent="SERP otomatis: "+p.status+" · kuota aplikasi "+p.monthly_attempts+"/"+p.monthly_limit+" · "+r.notice;
+ $("#intelStatus").textContent="SERP otomatis: "+p.status+" · kuota aplikasi "+p.monthly_attempts+"/"+p.monthly_limit+" · "+r.notice+(p.credentials_present===false?" · secret SERP belum tersedia":"");
  $("#intelMetrics").innerHTML=[["Target",c.targets],["Top 10 stabil",c.stable],["Top 10 sementara",c.early],["Peluang",c.quick],["SERP diperiksa ≤8 hari",c.serp_current],["Bukti kompetitor",c.with_evidence]].map(([k,v])=>'<div class="panel"><small>'+esc(k)+'</small><h4>'+esc(v)+'</h4></div>').join("");
  const q=$("#intelSearch").value.trim().toLowerCase(),g=$("#intelGroup").value||"all",list=r.items.filter(x=>(g==="all"||x.action===g)&&(!q||x.keyword.toLowerCase().includes(q)));
  const pages=Math.max(1,Math.ceil(list.length/10));intelPage=Math.min(intelPage,pages-1);$("#intelPrev").disabled=intelPage===0;$("#intelNext").disabled=intelPage>=pages-1;$("#intelPage").textContent=(intelPage+1)+"/"+pages+" · "+list.length+" target";
- $("#intelRows").innerHTML=list.slice(intelPage*10,intelPage*10+10).map(x=>'<details class="panel"><summary><strong>'+esc(x.keyword)+'</strong> · '+esc(intelLabels[x.action]||x.action)+'</summary><p>'+esc(x.path||"Belum dipetakan")+'</p><p>GSC 7 hari '+esc(rankFmt(x.weekly?.position))+' · final '+esc(rankFmt(x.final?.position))+' · pembanding '+esc(rankFmt(x.previous?.position))+'</p><p>'+esc(x.recommendation)+'</p>'+(x.serp?'<p>SERP '+esc(x.serp.source+" "+x.serp.country+" "+x.serp.locale+" "+x.serp.device+" · "+x.serp.checked_at)+' · '+esc(x.serp.position==null?(x.serp.complete?"Tidak ditemukan di Top 10":"Belum diketahui"):"Posisi "+x.serp.position)+(x.serp.stale?" · data lama":"")+'</p><details><summary>Hasil kompetitor</summary>'+x.serp.competitors.map(y=>'<p>'+esc(y.rank+" · "+y.title+" · "+y.url)+'</p>').join("")+'</details>':'<p>SERP: belum diperiksa</p>')+(x.alternatives.length?'<p>URL lain teramati: '+esc(x.alternatives.map(y=>y.path+" ("+y.position+")").join(" · "))+'</p>':'')+(x.gaps.length?'<details><summary>Bukti gap tercatat (perlu review)</summary>'+x.gaps.map(y=>'<p>'+esc(y.name+" · "+y.source+" · "+y.checked+" · "+y.scope+" · "+y.opportunity)+'</p>').join("")+'</details>':'<p>Belum ada bukti gap yang sesuai.</p>')+(x.guide?'<p>Usulan panduan: '+esc(x.guide.title)+'</p>':'')+(x.related_articles.length?'<p>Artikel terkait: '+esc(x.related_articles.map(y=>y.title).join(" · "))+'</p>':'')+'</details>').join("")||"<p>Belum ada hasil.</p>";
+ $("#intelRows").innerHTML=list.slice(intelPage*10,intelPage*10+10).map(x=>'<details class="panel"><summary><strong>'+esc(x.keyword)+'</strong> · '+esc(intelLabels[x.action]||x.action)+'</summary><p>'+esc(x.path||"Belum dipetakan")+'</p><p>GSC 7 hari '+esc(rankFmt(x.weekly?.position))+' · final '+esc(rankFmt(x.final?.position))+' · pembanding '+esc(rankFmt(x.previous?.position))+'</p><p>'+esc(x.recommendation)+'</p>'+(x.serp?'<p>SERP '+esc(x.serp.source+" "+x.serp.country+" "+x.serp.locale+" "+x.serp.device+" · "+x.serp.checked_at)+' · '+esc(x.serp.position==null?(x.serp.complete?"Tidak ditemukan di Top 10":"Belum diketahui"):"Posisi "+x.serp.position)+(x.serp.stale?" · data lama":"")+'</p><details><summary>Hasil kompetitor</summary>'+x.serp.competitors.map(y=>'<p>'+esc(y.rank+" · "+y.title+" · "+y.url+" · "+(y.intent_hint||"UNKNOWN")+" (judul/URL saja)")+'</p>').join("")+'</details>':'<p>SERP: belum diperiksa</p>')+(x.alternatives.length?'<p>URL lain teramati: '+esc(x.alternatives.map(y=>y.path+" ("+y.position+")").join(" · "))+'</p>':'')+(x.gaps.length?'<details><summary>Bukti gap tercatat (perlu review)</summary>'+x.gaps.map(y=>'<p>'+esc(y.name+" · "+y.source+" · "+y.checked+" · "+y.scope+" · "+y.opportunity)+'</p>').join("")+'</details>':'<p>Belum ada bukti gap yang sesuai.</p>')+(x.guide?'<p>Usulan panduan: '+esc(x.guide.title)+'</p>':'')+(x.related_articles.length?'<p>Artikel terkait: '+esc(x.related_articles.map(y=>y.title).join(" · "))+'</p>':'')+'</details>').join("")||"<p>Belum ada hasil.</p>";
  $("#intelCandidates").innerHTML=r.candidates.slice(0,10).map(x=>'<p>'+esc(x.keyword+" · "+x.status+" · "+x.path+" · "+x.position)+'</p>').join("")||"<p>Belum ada kandidat.</p>";
  const prev=$("#intelManualPlan").value;$("#intelManualPlan").innerHTML=r.items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.keyword+" · "+x.locale)+'</option>').join("");if(r.items.some(x=>x.id===prev))$("#intelManualPlan").value=prev;
 }
@@ -2480,6 +2488,22 @@ $("#intelManualSave").onclick=async()=>{
  $("#intelManualSave").disabled=true;
  try{await api("admin/seo/intelligence/serp-manual","POST",{plan_id:$("#intelManualPlan").value,country:$("#intelManualCountry").value,device:$("#intelManualDevice").value,checked_at:new Date(time).toISOString(),results:urls.map((url,i)=>({rank:i+1,url})),complete:$("#intelManualComplete").checked,owner_confirmed:true});$("#intelManualStatus").textContent="Observasi manual tersimpan.";$("#intelManualConfirm").checked=false;$("#intelManualUrls").value="";await loadIntelligence();}catch(e){$("#intelManualStatus").textContent=e.message;}finally{$("#intelManualSave").disabled=false;}
 };
+
+
+let seoActionData=[],seoActionGeneration=0;
+function drawSeoActions(){
+ const status=$("#seoActionFilter").value||"",rows=seoActionData.filter(x=>!status||x.status===status);
+ $("#seoActionStatus").textContent=rows.length+" tindakan · "+seoActionData.length+" tercatat. Evaluasi perubahan bukan bukti kausal.";
+ pageKeywordRows("#seoActionRows",rows.map(x=>'<details class="panel kwCard"><summary><strong>'+esc(x.keyword)+'</strong> · '+esc(intelLabels[x.action]||x.action)+' · '+esc(x.status)+'</summary><p>'+esc(x.path||"Belum dipetakan")+'</p><p>'+esc(x.recommendation)+'</p>'+(x.topic?'<p>Topik: '+esc(x.topic)+'</p>':'')+(x.note?'<p>Catatan: '+esc(x.note)+'</p>':'')+(x.outcome?'<p>Evaluasi: '+esc(x.outcome.status)+(x.outcome.status==="MEASURED"?" · perubahan posisi "+esc(x.outcome.position_change.toFixed(1))+" · "+esc(x.outcome.result):" · menunggu data memadai")+'</p>':'')+(["OPEN","IN_PROGRESS"].includes(x.status)?'<div class="actions"><button class="outline small" type="button" data-seo-action="'+esc(x.id)+'" data-action-status="IN_PROGRESS">Kerjakan</button><button class="outline small" type="button" data-seo-action="'+esc(x.id)+'" data-action-status="APPLIED">Tandai diterapkan</button><button class="outline small" type="button" data-seo-action="'+esc(x.id)+'" data-action-status="DISMISSED">Tolak</button></div>':'')+'</details>'),{empty:"Belum ada tindakan. Tekan Susun / perbarui tindakan.",after:()=>$("#seoActionRows").querySelectorAll("[data-seo-action]").forEach(b=>b.onclick=async()=>{const x=seoActionData.find(a=>a.id===b.dataset.seoAction);if(!x||!ownerSignedIn||b.disabled)return;const status=b.dataset.actionStatus,note=status==="APPLIED"?prompt("Catat tindakan yang benar-benar dilakukan (misalnya artikel terbit dan URL):"):status==="DISMISSED"?prompt("Alasan penolakan (opsional):"):"";if(note===null||status==="APPLIED"&&!note.trim())return;b.disabled=true;try{await api("admin/seo/actions/"+x.id,"PATCH",{status,note,expected_version:x.version});await loadSeoActions();}catch(e){say("#seoActionStatus",e.message);}finally{b.disabled=false;}})});
+}
+async function loadSeoActions(sync=false){
+ if(!ownerSignedIn)return;const n=++seoActionGeneration;
+ try{if(sync)await api("admin/seo/actions","POST",{});const r=await api("admin/seo/actions");if(n!==seoActionGeneration||!ownerSignedIn)return;seoActionData=r.items||[];drawSeoActions();}catch(e){if(n===seoActionGeneration&&ownerSignedIn)say("#seoActionStatus",e.message);}
+}
+$("#seoActionFilter").onchange=drawSeoActions;
+$("#seoActionReload").onclick=()=>void loadSeoActions();
+$("#seoActionSync").onclick=async()=>{const b=$("#seoActionSync");if(b.disabled)return;b.disabled=true;try{await loadSeoActions(true);}finally{b.disabled=false;}};
+$("#seoSerpCheck").onclick=async()=>{const b=$("#seoSerpCheck");if(!ownerSignedIn||b.disabled)return;b.disabled=true;try{const r=await api("admin/seo/intelligence/serp-check","POST",{});say("#seoSerpCheckStatus",r.status+" · "+(r.attempted||0)+" permintaan, "+(r.saved||0)+" hasil tersimpan.",r.status==="DONE");await loadIntelligence();}catch(e){say("#seoSerpCheckStatus",e.message);}finally{b.disabled=false;}};
 
 function drawRankReview(r){
  const status=$("#kwRankReviewStatus"),metrics=$("#kwRankReviewMetrics"),pairs=$("#kwRankReviewPairs"),pages=$("#kwRankReviewPages");
@@ -2655,7 +2679,7 @@ async function loadKeywords(){
  try{
   const result=await api("admin/seo/keywords");
   if(!Array.isArray(result.plans)||!Array.isArray(result.paths)||!Array.isArray(result.observations))throw Error("Respons riset tidak lengkap. Muat ulang dashboard.");
-  kwData=result;renderKeywords();renderPublicSources();void loadRankDashboard();void loadIntelligence();void loadKeywordPerformance();void loadPlannerReport();void loadCompetitors();say("#kwFeedback","",true);return true;
+  kwData=result;renderKeywords();renderPublicSources();void loadRankDashboard();void loadIntelligence();void loadSeoActions();void loadKeywordPerformance();void loadPlannerReport();void loadCompetitors();say("#kwFeedback","",true);return true;
  }catch(e){say("#kwStatus","Gagal memuat riset.",false);say("#kwFeedback",e.message);return false;}
 }
 $("#kwNew").onclick=()=>kwEdit();

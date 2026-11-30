@@ -91,7 +91,7 @@ export function buildIntelligence({plans=[],paths=[],final=null,weekly=null,prev
   const context=gapRows.length?gapRows:evidence.filter(x=>x.cluster===p.cluster&&x.target_path===path).slice(0,2);
   const guide=(topicCatalog[p.cluster]||[]).find(([topic])=>!occupied.has(topic));
   const links=articles.filter(x=>x.published&&x.links?.includes(articleLink[p.cluster])).slice(0,4).map(x=>({title:x.title,slug:x.slug,path:"/"+p.locale+"/articles/"+x.slug}));
-  const s=latestSerp.get(p.id),serpValid=s&&norm(s.keyword)===norm(p.keyword)&&s.locale===p.locale,serp=serpValid?{source:s.source,country:s.country,locale:s.locale,device:s.device,checked_at:s.checked_at,complete:!!s.complete,stale:!fresh(s,now,8),...ownResult(s.results,path),competitors:s.results.filter(r=>!ownHost(new URL(r.url).hostname)).slice(0,10)}:null;
+  const s=latestSerp.get(p.id),serpValid=s&&norm(s.keyword)===norm(p.keyword)&&s.locale===p.locale,serp=serpValid?{source:s.source,country:s.country,locale:s.locale,device:s.device,checked_at:s.checked_at,complete:!!s.complete,stale:!fresh(s,now,8),...ownResult(s.results,path),competitors:s.results.filter(r=>!ownHost(new URL(r.url).hostname)).slice(0,10).map(r=>({...r,intent_hint:/\b(guide|things to do|how to|itinerary|panduan|tips|cara)\b/i.test(r.title)?"GUIDE_HINT":/\b(book|tour|ticket|price|paket|harga|tiket|booking)\b/i.test(r.title)?"BOOKING_HINT":"UNKNOWN",audit_scope:"TITLE_URL_ONLY"}))}:null;
   let action="NO_DATA";
   if(wrongIsland(p.keyword,path))action="CHECK_INTENT";
   else if(!path)action="MAP";
@@ -127,7 +127,7 @@ async function inputs(db,paths,now){
 export async function readIntelligence(db,env,paths,now=Date.now()){
  const report=buildIntelligence(await inputs(db,paths,now));
  const month=new Date(now).toISOString().slice(0,7),count=await db.prepare("SELECT count(*) AS n FROM seo_serp_attempts WHERE month=?").bind(month).first();
- return {...report,provider:{status:providerConfig(env).status,monthly_attempts:Number(count?.n||0),monthly_limit:MONTH_LIMIT,daily_limit:DAY_LIMIT,market:env.SEO_SERP_COUNTRY||"ID"},notice:"SERP tidak sama dengan posisi GSC. Bukti kompetitor tercatat bukan analisis halaman live. Gap dan artikel merupakan usulan, bukan perubahan publik."};
+ return {...report,provider:{status:providerConfig(env).status,credentials_present:!!(env.SEO_SERP_FEED_URL&&env.SEO_SERP_FEED_TOKEN),monthly_attempts:Number(count?.n||0),monthly_limit:MONTH_LIMIT,daily_limit:DAY_LIMIT,market:env.SEO_SERP_COUNTRY||"ID"},notice:"SERP tidak sama dengan posisi GSC. Bukti kompetitor tercatat bukan analisis halaman live. Gap dan artikel merupakan usulan, bukan perubahan publik."};
 }
 export async function refreshIntelligence(db,env,paths,now=Date.now()){
  const r=await readIntelligence(db,env,paths,now),day=r.checked_at.slice(0,10);
@@ -135,10 +135,12 @@ export async function refreshIntelligence(db,env,paths,now=Date.now()){
  await db.batch([db.prepare("INSERT INTO seo_intelligence_runs(day,checked_at,report_json) VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET checked_at=excluded.checked_at,report_json=excluded.report_json WHERE excluded.checked_at>=seo_intelligence_runs.checked_at").bind(day,r.checked_at,JSON.stringify({counts:r.counts,periods:r.periods,provider:r.provider})),db.prepare("DELETE FROM seo_intelligence_runs WHERE day<?").bind(new Date(now-90*DAY).toISOString().slice(0,10)),db.prepare("DELETE FROM seo_serp_snapshots WHERE checked_at<?").bind(new Date(now-90*DAY).toISOString()),db.prepare("DELETE FROM seo_serp_attempts WHERE day<?").bind(new Date(now-90*DAY).toISOString().slice(0,10))]);
  return r;
 }
-export async function intelligenceTopicSignals(db){
+export async function intelligenceArticleRecommendations(db,now=Date.now()){
  // Only non-public ranking/evidence recommendations guide existing weekly draft selection.
  try{const paths=(await db.prepare("SELECT DISTINCT target_path FROM seo_keyword_plans WHERE active=1 AND target_path<>''").all()).results.map(x=>x.target_path);
- const r=buildIntelligence(await inputs(db,paths,Date.now())),out={};
- for(const x of r.items){if(!x.guide||["PROTECT","CHECK_INTENT","TECHNICAL","MAP"].includes(x.action))continue;const score=x.action==="RECOVER"?4:x.action==="QUICK_WIN"?3:x.action==="SUPPORT"?2:1;out[x.guide.topic]=Math.max(out[x.guide.topic]||0,score);}
+ const r=buildIntelligence(await inputs(db,paths,now)),out={};
+ for(const x of r.items){if(!x.guide||["PROTECT","CHECK_INTENT","TECHNICAL","MAP"].includes(x.action))continue;const score=x.action==="RECOVER"?5:x.action==="QUICK_WIN"?4:x.action==="SUPPORT"?3:x.action==="SERP_VISIBLE"?2:1;const current=out[x.guide.topic];if(!current||score>current.score){out[x.guide.topic]={score,topic:x.guide.topic,title:x.guide.title,target_keyword:x.keyword,target_path:x.path,reason:x.action,recommendation:x.recommendation,evidence:x.gaps.map(g=>({source:g.source,checked:g.checked,url:g.url,opportunity:g.opportunity,scope:g.scope})),checked_at:r.checked_at};}}
  return out;}catch{return {};}
 }
+
+export async function intelligenceTopicSignals(db){return Object.fromEntries(Object.entries(await intelligenceArticleRecommendations(db)).map(([k,v])=>[k,v.score]));}

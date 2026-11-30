@@ -1,3 +1,4 @@
+import {syncActions,listActions,updateAction} from "./seo-actions.mjs";
 import {readIntelligence,refreshIntelligence,collectLicensedSerp,saveManualSerp} from "./seo-intelligence.mjs";
 import {readRankDashboard} from "./seo-rank-history.mjs";
 import {refreshRankReview} from "./seo-rank-agent.mjs";
@@ -290,6 +291,11 @@ async function route(req,env,ctx){
  }
  if(path==="/api/admin/seo/indexing"&&method==="GET")return json(await readIndexing(db,env));
  if(path==="/api/admin/seo/indexing"&&method==="POST")return json(await collectIndexing(db,env));
+ if(path==="/api/admin/seo/actions"&&method==="GET")return json(await listActions(db));
+ if(path==="/api/admin/seo/actions"&&method==="POST")return json(await syncActions(db,env,await keywordPaths(db)));
+ const actionMatch=path.match(/^\/api\/admin\/seo\/actions\/([0-9a-f-]{36})$/);
+ if(actionMatch&&method==="PATCH")return json(await updateAction(db,actionMatch[1],await parse(req)));
+ if(path==="/api/admin/seo/intelligence/serp-check"&&method==="POST")return json(await collectLicensedSerp(db,env));
  if(path==="/api/admin/seo/intelligence"&&method==="GET")return json(await readIntelligence(db,env,await keywordPaths(db)));
  if(path==="/api/admin/seo/intelligence/serp-manual"&&method==="POST")return json(await saveManualSerp(db,await parse(req)),201);
  if(path==="/api/admin/seo/rank-history"&&method==="GET")return json(await readRankDashboard(db,await keywordPaths(db),Object.fromEntries(u.searchParams)));
@@ -305,6 +311,7 @@ async function route(req,env,ctx){
  const keywordAdmin=path.match(/^\/api\/admin\/seo\/keywords\/([0-9a-f-]{36})$/);
  if(keywordAdmin&&method==="PATCH")return json(await saveKeyword(db,await parse(req),keywordAdmin[1]));
  if(path==="/api/admin/website/articles"&&method==="GET")return json(await listArticles(db));
+ if(path==="/api/admin/website/articles/generate-title"&&method==="POST"){const b=await parse(req);if(typeof b.title!=="string")return bad("Masukkan judul",400);return json(await generateResearchArticle(db,env,{requestedTitle:b.title}));}
  if(path==="/api/admin/website/articles/research"&&method==="POST")return json(await generateResearchArticle(db,env,{manual:true}));
  const articleAdmin=path.match(/^\/api\/admin\/website\/articles(?:\/([0-9a-f-]+))?(?:\/(approve|reject|publish|unpublish|delete))?$/);
  if(articleAdmin){
@@ -943,6 +950,8 @@ export default {
    catch(_){console.error("SEO_LICENSED_SERP_UNAVAILABLE");}
    try{await refreshIntelligence(env.DB,env,await keywordPaths(env.DB));}
    catch(_){console.error("SEO_INTELLIGENCE_UNAVAILABLE");}
+   try{await syncActions(env.DB,env,await keywordPaths(env.DB));}
+   catch(_){console.error("SEO_ACTION_SYNC_UNAVAILABLE");}
    try{await generateResearchArticle(env.DB,env);}
    catch(_){console.error("SEO_DRAFT_RESEARCH_UNAVAILABLE");}
   }
