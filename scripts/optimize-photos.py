@@ -12,7 +12,7 @@ if "--responsive-public" in sys.argv:
     import io, re, urllib.request
     from concurrent.futures import ThreadPoolExecutor
     base="https://nusapenidaexperiences.com"
-    widths=(240,480,800,1200)
+    widths=(240,360,480,640,800,960,1200)
     output=Path("public/__npe_templates/responsive")
     output.mkdir(parents=True,exist_ok=True)
     def fetch(path, limit):
@@ -45,7 +45,7 @@ if "--responsive-public" in sys.argv:
                 h=max(1,round(im.height*width/im.width))
                 resized=im.resize((width,h),Image.Resampling.LANCZOS)
                 target=output/(key+"-"+str(width)+".webp")
-                resized.save(target,"WEBP",quality=80 if width<=480 else 83,method=4)
+                resized.save(target,"WEBP",quality=78 if width<=480 else 80,method=6)
                 with Image.open(target) as checked:
                     if checked.width!=width or checked.format!="WEBP": raise ValueError("Invalid derivative")
                     checked.verify()

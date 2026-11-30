@@ -675,7 +675,7 @@ test("responsive sizes distinguish homepage thumbnails and hero, retain original
  const {addResponsivePhotos,readResponsivePhoto}=await import("../src/photos.mjs");
  const html=addResponsivePhotos('<img data-npe-slot="hero" src="/photos/kelingking"><img data-npe-slot="west-atuh-beach" src="/photos/atuh-beach"><img src="https://example.com/x.jpg">',true);
  assert.match(html,/src="\/photos\/kelingking" srcset="\/photos\/kelingking\?npew=240 240w/);
- assert.match(html,/sizes="\(max-width: 700px\) 800px, 100vw"/);
+ assert.match(html,/sizes="\(max-width: 700px\) 100vw, 100vw"/);
  assert.match(html,/sizes="\(max-width: 700px\) 28vw, 140px"/);
  assert.match(html,/<img src="https:\/\/example.com\/x.jpg">/);
  const bytes=new Uint8Array(24);bytes.set([82,73,70,70],0);bytes.set([87,69,66,80],8);
@@ -889,4 +889,10 @@ test("SEO audit: localized home, current price table and unknown price",async()=
  assert.match(html,/hreflang="en"/);assert.doesNotMatch(html,/Integrasi Google Ads API \/ Keyword Planner direncanakan/);
  const en=renderEnglishTourPage("","https://example.com",{"price.west":"Rp 450.000/person"});
  assert.match(en,/Nusa Penida Tours &amp; Snorkeling/);assert.match(en,/Rp 450\.000\/person/);assert.match(en,/Compare tours and starting prices/);
+});
+
+test("responsive photo widths cover intermediate devices; lazy sizes use actual rendered width",async()=>{
+ const {responsivePhotoSet,addResponsivePhotos}=await import("../src/photos.mjs");
+ const set=responsivePhotoSet("/photos/kelingking");for(const w of [240,360,480,640,800,960,1200])assert.ok(set.includes("?npew="+w+" "+w+"w"));
+ assert.match(addResponsivePhotos('<img loading="lazy" src="/photos/kelingking">'),/sizes="auto, /);
 });

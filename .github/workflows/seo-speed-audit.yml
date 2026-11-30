@@ -1,19 +1,23 @@
 name: SEO mobile lab audit
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/seo-speed-audit.yml'
-      - 'scripts/seo-speed-audit.mjs'
+  workflow_run:
+    workflows: ["Deploy Tourism Cloudflare (manual)"]
+    types: [completed]
 permissions:
   contents: read
 jobs:
   audit:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

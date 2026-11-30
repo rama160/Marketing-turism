@@ -1,3 +1,6 @@
+## Speed audit evidence
+- Baseline 6 mobile Lighthouse pages measured (scores 92–99), home/Lembongan LCP 2.95/3.02s. Targeted image delivery/cache/preload fixes, post-deploy same-page retest required. Original images/content unchanged. Actual field CWV not available from Lighthouse.
+
 ## Fixed 5-step execution
 Article completion and factual review, remaining keyword mapping, Lighthouse lab performance and fixes, Action Manager execution, re-audit. No additional integration/menus. Field CWV not inferred from lab. No publication without owner approval. No SERP/backlink activity or new paid services.
 

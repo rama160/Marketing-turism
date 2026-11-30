@@ -4,8 +4,8 @@ const el=(tag,klass,text)=>{const n=document.createElement(tag);if(klass)n.class
 let publicActivities=[],layoutCopy={};
 function responsiveSource(img,url){
  if(!/^\/photos\/(?:website\/[0-9a-f]{8}-[0-9a-f-]{27,36}|[a-z-]+)$/.test(url))return;
- img.sizes=img.sizes||"(max-width: 700px) 100vw, 50vw";
- img.srcset=[240,480,800,1200].map(w=>url+"?npew="+w+" "+w+"w").join(", ");
+ img.sizes=img.sizes||((img.loading==="lazy"?"auto, ":"")+"(max-width: 720px) calc(100vw - 32px), 50vw");
+ img.srcset=[240,360,480,640,800,960,1200].map(w=>url+"?npew="+w+" "+w+"w").join(", ");
 }
 const currentLanguage=()=>window.NusaLanguage?.language||document.documentElement.lang||"id";
 function appendPublicPrice(cover,activity,lang){
