@@ -1,3 +1,4 @@
+import {intelligenceTopicSignals} from "./seo-intelligence.mjs";
 import {keywordArticlePriorities} from "./seo-keywords.mjs";
 import {readOrder,orderedKeys} from "../public/content-order.mjs";
 import {addResponsivePhotos,responsivePhotoSet} from "./photos.mjs";
@@ -263,8 +264,9 @@ export async function generateResearchArticle(db,env,{now=Date.now(),request=fet
   // Use only aggregated topic counts; never pass public question text or personal identifiers to AI.
   const questions=(await db.prepare("SELECT headline FROM growth_opportunities WHERE source='REDDIT_PUBLIC_RSS' AND discovered_at>=datetime('now','-14 days') ORDER BY discovered_at DESC LIMIT 100").all()).results||[];
   const keywordPriority=await keywordArticlePriorities(db);
+  const intelligenceSignals=await intelligenceTopicSignals(db);
   selected=topics.filter(t=>!usedKeys.has(t.key)&&!titles.some(x=>t.match.test(x))&&t.links.every(k=>!catalogKeys[k]||available.has(catalogKeys[k])))
-   .map(t=>({...t,signals:questions.filter(q=>t.pattern.test(String(q.headline).toLowerCase())).length})).sort((a,b)=>(keywordPriority[a.key]?.priority??2)-(keywordPriority[b.key]?.priority??2)||(keywordPriority[b.key]?.rank_signal??0)-(keywordPriority[a.key]?.rank_signal??0)||(keywordPriority[b.key]?.demand_min??-1)-(keywordPriority[a.key]?.demand_min??-1)||(keywordPriority[b.key]?.impressions??0)-(keywordPriority[a.key]?.impressions??0)||b.signals-a.signals)[0];
+   .map(t=>({...t,signals:questions.filter(q=>t.pattern.test(String(q.headline).toLowerCase())).length})).sort((a,b)=>(keywordPriority[a.key]?.priority??2)-(keywordPriority[b.key]?.priority??2)||(intelligenceSignals[b.key]||0)-(intelligenceSignals[a.key]||0)||(keywordPriority[b.key]?.rank_signal??0)-(keywordPriority[a.key]?.rank_signal??0)||(keywordPriority[b.key]?.demand_min??-1)-(keywordPriority[a.key]?.demand_min??-1)||(keywordPriority[b.key]?.impressions??0)-(keywordPriority[a.key]?.impressions??0)||b.signals-a.signals)[0];
   if(!selected)return await finish("NO_TOPIC","Tidak ada topik baru yang memenuhi syarat.");
   stage="SOURCE_UNAVAILABLE";
   const source=await collectArticleSource(selected.wiki,request);

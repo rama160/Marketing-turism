@@ -1,3 +1,4 @@
+import {readIntelligence,refreshIntelligence,collectLicensedSerp,saveManualSerp} from "./seo-intelligence.mjs";
 import {readRankDashboard} from "./seo-rank-history.mjs";
 import {refreshRankReview} from "./seo-rank-agent.mjs";
 import {readIndexing,collectIndexing} from "./seo-indexing.mjs";
@@ -289,6 +290,8 @@ async function route(req,env,ctx){
  }
  if(path==="/api/admin/seo/indexing"&&method==="GET")return json(await readIndexing(db,env));
  if(path==="/api/admin/seo/indexing"&&method==="POST")return json(await collectIndexing(db,env));
+ if(path==="/api/admin/seo/intelligence"&&method==="GET")return json(await readIntelligence(db,env,await keywordPaths(db)));
+ if(path==="/api/admin/seo/intelligence/serp-manual"&&method==="POST")return json(await saveManualSerp(db,await parse(req)),201);
  if(path==="/api/admin/seo/rank-history"&&method==="GET")return json(await readRankDashboard(db,await keywordPaths(db),Object.fromEntries(u.searchParams)));
  if(path==="/api/admin/seo/keywords"&&method==="GET")return json(await listKeywords(db,env));
  if(path==="/api/admin/seo/keywords"&&method==="POST")return json(await saveKeyword(db,await parse(req)),201);
@@ -936,6 +939,10 @@ export default {
    catch(_){console.error("SEO_RANK_REVIEW_UNAVAILABLE");}
    try{await collectKeywordPlanner(env.DB,env,{market:"GLOBAL",locale:["all","en","id"][Math.floor(Date.now()/86400000)%3]});}
    catch(_){console.error("SEO_KEYWORD_PLANNER_UNAVAILABLE");}
+   try{await collectLicensedSerp(env.DB,env);}
+   catch(_){console.error("SEO_LICENSED_SERP_UNAVAILABLE");}
+   try{await refreshIntelligence(env.DB,env,await keywordPaths(env.DB));}
+   catch(_){console.error("SEO_INTELLIGENCE_UNAVAILABLE");}
    try{await generateResearchArticle(env.DB,env);}
    catch(_){console.error("SEO_DRAFT_RESEARCH_UNAVAILABLE");}
   }

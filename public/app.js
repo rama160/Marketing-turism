@@ -2450,6 +2450,35 @@ $("#rankSearch").oninput=()=>{rankPage=0;closeRankDetail();renderRankDashboard()
 $("#rankPrev").onclick=()=>{if(rankPage>0){--rankPage;closeRankDetail();renderRankDashboard();}};
 $("#rankNext").onclick=()=>{if(!$("#rankNext").disabled){++rankPage;closeRankDetail();renderRankDashboard();}};
 
+
+let intelData=null,intelPage=0,intelGeneration=0;
+const intelLabels={PROTECT:"Top 10 stabil",EARLY_TOP10:"Top 10 sementara",QUICK_WIN:"Peluang Top 10",CHECK_INTENT:"Periksa intent / URL",SUPPORT:"Artikel pendukung",MAP:"Pemetaan",NO_DATA:"Belum terukur",RECOVER:"Pemulihan",TECHNICAL:"Teknis",SERP_VISIBLE:"SERP terlihat"};
+function drawIntelligence(){
+ if(!intelData)return;const r=intelData,c=r.counts,p=r.provider;
+ $("#intelStatus").textContent="SERP otomatis: "+p.status+" · kuota aplikasi "+p.monthly_attempts+"/"+p.monthly_limit+" · "+r.notice;
+ $("#intelMetrics").innerHTML=[["Target",c.targets],["Top 10 stabil",c.stable],["Top 10 sementara",c.early],["Peluang",c.quick],["SERP diperiksa ≤8 hari",c.serp_current],["Bukti kompetitor",c.with_evidence]].map(([k,v])=>'<div class="panel"><small>'+esc(k)+'</small><h4>'+esc(v)+'</h4></div>').join("");
+ const q=$("#intelSearch").value.trim().toLowerCase(),g=$("#intelGroup").value||"all",list=r.items.filter(x=>(g==="all"||x.action===g)&&(!q||x.keyword.toLowerCase().includes(q)));
+ const pages=Math.max(1,Math.ceil(list.length/10));intelPage=Math.min(intelPage,pages-1);$("#intelPrev").disabled=intelPage===0;$("#intelNext").disabled=intelPage>=pages-1;$("#intelPage").textContent=(intelPage+1)+"/"+pages+" · "+list.length+" target";
+ $("#intelRows").innerHTML=list.slice(intelPage*10,intelPage*10+10).map(x=>'<details class="panel"><summary><strong>'+esc(x.keyword)+'</strong> · '+esc(intelLabels[x.action]||x.action)+'</summary><p>'+esc(x.path||"Belum dipetakan")+'</p><p>GSC 7 hari '+esc(rankFmt(x.weekly?.position))+' · final '+esc(rankFmt(x.final?.position))+' · pembanding '+esc(rankFmt(x.previous?.position))+'</p><p>'+esc(x.recommendation)+'</p>'+(x.serp?'<p>SERP '+esc(x.serp.source+" "+x.serp.country+" "+x.serp.locale+" "+x.serp.device+" · "+x.serp.checked_at)+' · '+esc(x.serp.position==null?(x.serp.complete?"Tidak ditemukan di Top 10":"Belum diketahui"):"Posisi "+x.serp.position)+(x.serp.stale?" · data lama":"")+'</p><details><summary>Hasil kompetitor</summary>'+x.serp.competitors.map(y=>'<p>'+esc(y.rank+" · "+y.title+" · "+y.url)+'</p>').join("")+'</details>':'<p>SERP: belum diperiksa</p>')+(x.alternatives.length?'<p>URL lain teramati: '+esc(x.alternatives.map(y=>y.path+" ("+y.position+")").join(" · "))+'</p>':'')+(x.gaps.length?'<details><summary>Bukti gap tercatat (perlu review)</summary>'+x.gaps.map(y=>'<p>'+esc(y.name+" · "+y.source+" · "+y.checked+" · "+y.scope+" · "+y.opportunity)+'</p>').join("")+'</details>':'<p>Belum ada bukti gap yang sesuai.</p>')+(x.guide?'<p>Usulan panduan: '+esc(x.guide.title)+'</p>':'')+(x.related_articles.length?'<p>Artikel terkait: '+esc(x.related_articles.map(y=>y.title).join(" · "))+'</p>':'')+'</details>').join("")||"<p>Belum ada hasil.</p>";
+ $("#intelCandidates").innerHTML=r.candidates.slice(0,10).map(x=>'<p>'+esc(x.keyword+" · "+x.status+" · "+x.path+" · "+x.position)+'</p>').join("")||"<p>Belum ada kandidat.</p>";
+ const prev=$("#intelManualPlan").value;$("#intelManualPlan").innerHTML=r.items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.keyword+" · "+x.locale)+'</option>').join("");if(r.items.some(x=>x.id===prev))$("#intelManualPlan").value=prev;
+}
+async function loadIntelligence(){
+ if(!ownerSignedIn)return;const n=++intelGeneration;$("#intelStatus").textContent="Memuat strategi…";
+ try{const r=await api("admin/seo/intelligence");if(n!==intelGeneration||!ownerSignedIn)return;if(!Array.isArray(r.items)||!r.counts||!r.provider)throw Error("Laporan strategi belum tersedia");intelData=r;intelPage=0;drawIntelligence();}catch(e){if(n===intelGeneration&&ownerSignedIn)$("#intelStatus").textContent=e.message;}
+}
+$("#intelReload").onclick=()=>void loadIntelligence();
+$("#intelGroup").onchange=$("#intelSearch").oninput=()=>{intelPage=0;drawIntelligence();};
+$("#intelPrev").onclick=()=>{if(intelPage>0){--intelPage;drawIntelligence();}};
+$("#intelNext").onclick=()=>{if(!$("#intelNext").disabled){++intelPage;drawIntelligence();}};
+$("#intelManualSave").onclick=async()=>{
+ if(!ownerSignedIn||$("#intelManualSave").disabled)return;
+ const time=$("#intelManualTime").value,urls=$("#intelManualUrls").value.split(/\n/).map(x=>x.trim()).filter(Boolean);
+ if(!time||!$("#intelManualConfirm").checked||!urls.length||urls.length>10){$("#intelManualStatus").textContent="Isi waktu, 1–10 URL dan konfirmasi.";return;}
+ $("#intelManualSave").disabled=true;
+ try{await api("admin/seo/intelligence/serp-manual","POST",{plan_id:$("#intelManualPlan").value,country:$("#intelManualCountry").value,device:$("#intelManualDevice").value,checked_at:new Date(time).toISOString(),results:urls.map((url,i)=>({rank:i+1,url})),complete:$("#intelManualComplete").checked,owner_confirmed:true});$("#intelManualStatus").textContent="Observasi manual tersimpan.";$("#intelManualConfirm").checked=false;$("#intelManualUrls").value="";await loadIntelligence();}catch(e){$("#intelManualStatus").textContent=e.message;}finally{$("#intelManualSave").disabled=false;}
+};
+
 function drawRankReview(r){
  const status=$("#kwRankReviewStatus"),metrics=$("#kwRankReviewMetrics"),pairs=$("#kwRankReviewPairs"),pages=$("#kwRankReviewPages");
  if(!r){status.textContent="Belum ada review otomatis. Periksa setelah siklus agen berikutnya.";metrics.innerHTML="";pairs.innerHTML="";pages.innerHTML="";return;}
@@ -2604,7 +2633,7 @@ async function loadKeywords(){
  try{
   const result=await api("admin/seo/keywords");
   if(!Array.isArray(result.plans)||!Array.isArray(result.paths)||!Array.isArray(result.observations))throw Error("Respons riset tidak lengkap. Muat ulang dashboard.");
-  kwData=result;renderKeywords();renderPublicSources();void loadRankDashboard();void loadKeywordPerformance();void loadPlannerReport();void loadCompetitors();say("#kwFeedback","",true);return true;
+  kwData=result;renderKeywords();renderPublicSources();void loadRankDashboard();void loadIntelligence();void loadKeywordPerformance();void loadPlannerReport();void loadCompetitors();say("#kwFeedback","",true);return true;
  }catch(e){say("#kwStatus","Gagal memuat riset.",false);say("#kwFeedback",e.message);return false;}
 }
 $("#kwNew").onclick=()=>kwEdit();

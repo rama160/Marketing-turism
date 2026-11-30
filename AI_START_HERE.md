@@ -1,3 +1,6 @@
+## 30 November 2026 — SEO intelligence without public content changes
+- New owner-only strategy workspace, all targets, two-period stable Top10, intent/alternate URL, evidence gap, supporting guide candidates, keyword expansion review, manual SERP, licensed-feed adapter disabled by default, daily aggregate evaluation and existing draft signal. No provider approved or configured; do not enable until documented authorization and provider-enforced zero cost; no Google scraping, no backlink, no automatic public changes. See docs/seo-licensed-feed.md. Migration 0035; verify CI/deploy/production.
+
 ## 29 November 2026 — Compact rank dashboard navigation
 - Five clickable rank cards, initial no list, exactly matching grouped counts, 10 results/page, expandable details, group search, close/back-to-summary, preserved historical chart. Owner dashboard only; no data deletion, changes to public content or ranking logic. Verify release seo-rank-groups1.
 
