@@ -1,3 +1,16 @@
+## OWNER PRIORITY — WEBSITE SEO FIRST (1 December 2026)
+
+This is the controlling execution priority for Nusa Penida Experiences, superseding earlier dashboard-first sequencing. Allocate approximately **90% of discretionary engineering/editorial effort to public-site SEO and 10% to necessary maintenance/other work**. This is an effort allocation target, not a measured historical percentage. The dashboard is a tool, not the deliverable. Freeze new dashboard features, navigation redesigns, reports, integrations and speculative automation unless required to unblock a specific website SEO action or fix a material defect.
+
+Website-first execution (in order):
+1. Use existing GSC data, published pages and Action Manager to select the public URLs with the strongest relevant evidence. Initial focus: Lembongan destination pages (Mangrove Point, Mahagiri Beach, Panorama Point, Dream Beach, Devil’s Tears) and core booking pages (Penida snorkeling, West/East tours, Lembongan tours/snorkeling, fast boat). Wrong-location queries remain observations, not optimization targets.
+2. Inspect actual pages and identify concrete gaps: intent, helpful local facts, distinct page purpose, natural bilingual copy, metadata, contextual internal links, crawlability and mobile image/page performance. Avoid duplicative articles, keyword stuffing, unsupported claims, or changes based solely on one impression.
+3. Prepare concise grouped public-page changes for owner review, including URL, current issue, exact proposed change and rationale. Implement approved edits on the website, not just recommendations in dashboard. Existing article/website approval gates remain; do not auto-publish or alter public content without owner approval. Technical fixes within authorized scope must be tested. Do not change price/availability without verification.
+4. Verify real published HTML, status, canonical, hreflang, links, sitemap and indexing, and compare before/after using existing GSC. Use measured impressions, clicks, query–URL position and comparable final periods. Stable Top 10 remains an outcome goal, not a promise; absence of GSC data does not prove a drop. Avoid repeatedly editing pages on sparse or overlapping data.
+5. Close actual completed work in Action Manager, keep unresolved actions open with reasons, and report concrete URLs/content changes and results. Prioritize execution over new tools. Maintain 53/53 mapping and existing indexing/monitoring/weekly article workflows; use existing tools instead of adding new features.
+
+No external SERP provider, active backlink outreach, new paid service, or unapproved automatic public-content change. Existing approval policy is unchanged. Report 90/10 allocation as a planning constraint, not fictitious time accounting. The existing fixed five-step roadmap is retained as the operational checklist; do not introduce unrelated work until the concrete website SEO actions are carried through.
+
 ## Ranking protection — historical Top 10
 - 0039 stores actual Top10 signals separately per report scope for 90 days, backfill from archived data. Ranking card preserves past signals without inflating current Top10, distinguishes N/A vs measured outside Top10. Wrong-location queries stay observational. Dream Beach target correct Nusa Lembongan; owner review required for any new public links/content. No external SERP.
 
