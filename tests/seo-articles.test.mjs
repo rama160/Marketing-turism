@@ -243,3 +243,9 @@ test("owner title AI makes bilingual unpublished draft outside weekly auto quota
  const options={now:Date.UTC(2026,10,30),requestedTitle:"Tips snorkeling Nusa Penida",request:async()=>({ok:true,json:async()=>({query:{pages:[{title:"Nusa Penida",extract:"Island background and factual geography for editorial research. ".repeat(3)}]}})})};
  try{const result=await generateResearchArticle(db,env,options);assert.equal(result.status,"DRAFT_CREATED");const items=(await listArticles(db)).items;assert.equal(items[0].research.origin,"OWNER_TITLE");assert.equal(items[0].research.requested_title,options.requestedTitle);assert.equal(items[0].draft.title_id,options.requestedTitle);assert.equal(items[0].review_state,"DRAFT");assert.equal((await publishedArticles(db)).length,0);assert.equal((await generateResearchArticle(db,env,options)).status,"DUPLICATE");assert.equal(sqlite.prepare("SELECT count(*) AS n FROM seo_research_runs").get().n,0);}finally{sqlite.close();}
 });
+
+test("overlong AI line segmentation is compacted without losing facts or headings",async()=>{
+ const {compactMasterForTranslation,translationLines}=await import("../src/seo-articles.mjs");
+ const master={title_en:"Nusa Penida viewpoints",summary_en:"A guide for careful planning",body_en:"## Route\n"+Array.from({length:30},(_,i)=>"Keep detail "+(i+1)+" in the same order.").join("\n")+"\n## Access\nConfirm conditions with the operator."};
+ const result=compactMasterForTranslation(master);assert.equal(result.compacted,true);assert.ok(translationLines(result.fields).length<=24);assert.equal(result.fields.body_en.replace(/\s+/g," "),master.body_en.replace(/\s+/g," "));assert.match(result.fields.body_en,/\n\n## Access\n\n/);
+});

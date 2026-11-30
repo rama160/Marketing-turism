@@ -597,3 +597,8 @@ Pedoman keputusan:
 
 ### Owner decision — SERP external provider suspended
 - Owner prefers simplicity: do not pursue Bright Data or any external SERP provider, registration, permission requests, credentials, billing or activation. Set SEO_SERP_ENABLED=false; retain existing optional manual observations and historical data. Continue GSC-based SEO Intelligence, Action Manager, article generation/review, indexing and technical/internal-link recommendations. Do not treat SERP as an SEO prerequisite. No public content edits, active backlink outreach or additional paid services. Revisit only upon explicit owner request.
+
+### SEO operational remediation
+- Recover failed weekly AI draft (excessive hard-wrapped lines) without dropping facts or weakening translation validation; existing hourly trigger makes one guarded retry within weekly attempt cap. No extra paid service.
+- Map West island tour and two Sanur boat preparation keywords to relevant existing pages (boat mapping interim, dedicated guide still useful). Two accessibility queries await a dedicated bilingual guide; broad Lembongan snorkeling booking query awaits verified package page, not a reef-only detail. Unmapped PLAN topics now prioritized in intelligence and action queue. Owner review and publication remain mandatory.
+- Hourly bootstrap populates actions and intelligence if daily snapshot absent; no external SERP. Verify production counts and draft outcome after deployment.

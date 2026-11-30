@@ -1,0 +1,5 @@
+
+-- Map only audited, existing relevant landing pages; preserve owner changes.
+UPDATE seo_keyword_plans SET target_path='/en/experiences/boat-ticket',version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id='00000000-0000-4000-8000-000000000017' AND keyword='sanur fast boat check in' AND active=1 AND version=1 AND target_path='' AND EXISTS(SELECT 1 FROM website_activities WHERE slug='boat-ticket' AND status='PUBLISHED' AND published_json IS NOT NULL);
+UPDATE seo_keyword_plans SET target_path='/id/experiences/boat-ticket',version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id='00000000-0000-4000-8000-000000000018' AND keyword='persiapan naik fast boat sanur' AND active=1 AND version=1 AND target_path='' AND EXISTS(SELECT 1 FROM website_activities WHERE slug='boat-ticket' AND status='PUBLISHED' AND published_json IS NOT NULL);
+UPDATE seo_keyword_plans SET target_path='/en/tours/west',version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id='50990134-a649-40f1-8ad1-00930a49e4f9' AND keyword='nusa penida west island tour' AND active=1 AND version=1 AND target_path='';

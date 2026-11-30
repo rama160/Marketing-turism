@@ -10,7 +10,7 @@ export function evaluateAction(baseline,current,appliedAt){
  const change=baseline.metrics.position-current.metrics.position;
  return {status:"MEASURED",before:baseline,after:current,position_change:change,click_change:current.metrics.clicks-baseline.metrics.clicks,impression_change:current.metrics.impressions-baseline.metrics.impressions,result:change>=3?"IMPROVED":change<=-3?"DECLINED":"MONITOR",notice:"Association only; cannot attribute ranking changes solely to this action."};
 }
-const actionTopic=x=>["SUPPORT","QUICK_WIN","RECOVER","NO_DATA","SERP_VISIBLE"].includes(x.action)?x.guide?.topic||"":"";
+const actionTopic=x=>(["SUPPORT","QUICK_WIN","RECOVER","NO_DATA","SERP_VISIBLE"].includes(x.action)||x.action==="MAP"&&["PLAN","LEARN"].includes(x.intent)&&x.guide?.explicit_topic)?x.guide?.topic||"":"";
 export async function syncActions(db,env,paths,now=Date.now()){
  const r=await readIntelligence(db,env,paths,now),stamp=new Date(now).toISOString();
  // All pending recommendations are deduplicated. Owner-started and completed actions are retained.

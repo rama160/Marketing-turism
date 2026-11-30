@@ -918,6 +918,11 @@ export default {
    catch(_){console.error("SEO_FRESH_PERFORMANCE_UNAVAILABLE");}
    try{await refreshRankReview(env.DB,await keywordPaths(env.DB));}
    catch(_){console.error("SEO_RANK_REVIEW_UNAVAILABLE");}
+   // Bootstrap the new action workspace once per day; bounded format recovery uses the existing weekly lock.
+   try{const today=new Date().toISOString().slice(0,10);if(!await env.DB.prepare("SELECT day FROM seo_intelligence_runs WHERE day=?").bind(today).first()){await syncActions(env.DB,env,await keywordPaths(env.DB));await refreshIntelligence(env.DB,env,await keywordPaths(env.DB));}}
+   catch(_){console.error("SEO_ACTION_BOOTSTRAP_UNAVAILABLE");}
+   try{await generateResearchArticle(env.DB,env,{repairFailedFormat:true});}
+   catch(_){console.error("SEO_FORMAT_REPAIR_UNAVAILABLE");}
    // Reuse existing hourly trigger; discovery is bounded to once per two hours.
    if(env.GROWTH_PUBLIC_RESEARCH_ENABLED==="true"){
     const discovery=researchBuyerQuestions(env.DB,env).catch(_=>console.error("GROWTH_PUBLIC_RESEARCH_UNAVAILABLE"));

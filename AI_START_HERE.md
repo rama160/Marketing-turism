@@ -1,3 +1,6 @@
+## SEO operational remediation
+- Migration 0037 guarded mapping of 3 relevant terms. Three remaining unmapped: access guide ID/EN, Lembongan snorkeling booking page. Do not force unrelated URLs. One bounded automatic recovery of failed excessive-line weekly draft, with intact text and bilingual validation. Action workspace bootstrap on existing hourly cron. No external SERP, public edits or backlinks.
+
 ## Owner decision — no external SERP provider
 - External SERP integration suspended; SEO_SERP_ENABLED=false. Do not pursue Bright Data or other providers, signup, permissions, credentials or billing. Optional manual SERP/history retained; GSC and existing intelligence/action/article workflows remain the primary SEO approach. No active backlinks, automatic public-content changes or unapproved costs. Revisit external SERP only if explicitly requested.
 
