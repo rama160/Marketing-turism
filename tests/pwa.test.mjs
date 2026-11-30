@@ -246,6 +246,10 @@ test("dashboard boot and tab interactions execute in a browser-like DOM, includi
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(get("#tab-keywords").hidden,false);assert.equal(get("#dashHeadingTitle").textContent,"Konten yang menghasilkan");
  assert.match(get("#kwRankReviewPairs").innerHTML,/Sinyal awal peluang/);assert.match(get("#kwRankReviewPages").innerHTML,/West Nusa Penida tour/);assert.match(get("#kwList").innerHTML,/West Nusa Penida tour/);assert.match(get("#kwStatus").textContent,/GSC terkonfigurasi/);
+ assert.equal(get("#kwView-overview").hidden,false);assert.equal(get("#kwView-ranking").hidden,true);assert.equal(get("#kwView-manage").hidden,true);
+ get("#kwNav-ranking").click();assert.equal(get("#kwView-ranking").hidden,false);assert.equal(get("#kwView-overview").hidden,true);assert.equal(get("#kwNav-ranking")["aria-pressed"],"true");
+ get("#kwNav-strategy").click();assert.equal(get("#kwView-ranking").hidden,true);assert.equal(get("#kwView-strategy").hidden,false);history.back();assert.equal(get("#kwView-ranking").hidden,false);assert.equal(hasSession,true);
+ get("#kwNav-manage").click();assert.equal(get("#kwView-manage").hidden,false);assert.match(get("#kwList").innerHTML,/West Nusa Penida tour/);get("#kwNav-ranking").click();
  assert.equal(get("#rankCount-targets").textContent,"12");assert.equal(get("#rankCount-measured").textContent,"3");assert.equal(get("#rankCount-top10").textContent,"2");assert.equal(get("#rankCount-quick").textContent,"1");assert.equal(get("#rankCount-unmapped").textContent,"1");
  assert.equal(get("#rankGroupPanel").hidden,true);assert.equal(get("#rankList").innerHTML,"");
  get("#rankGroup-targets").click();assert.equal(get("#rankGroupPanel").hidden,false);assert.equal(get("#rankGroup-targets")["aria-pressed"],"true");assert.match(get("#rankList").innerHTML,/Target 10</);assert.doesNotMatch(get("#rankList").innerHTML,/Target 11<|Actual quick/);assert.equal(get("#rankPageLabel").textContent,"1 / 2");

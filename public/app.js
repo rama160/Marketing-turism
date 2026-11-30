@@ -45,12 +45,12 @@ const NPE_PAGE_GROUP={
  growth:"growth",market:"growth",analytics:"analytics",
  business:"settings",operators:"settings",rates:"settings"
 };
-let navRestoring=false,navTab="summary";
+let navRestoring=false,navTab="summary",kwWorkspaceView="overview";
 function recordDashboardNav(patch={},replace=false){
  if(!ownerSignedIn||navRestoring)return;
  const prev=history.state?.npeDashboard||{};
  const state={...prev,tab:navTab,...patch};
- const hash="#"+[state.tab,state.tab==="website"?state.view:"",state.tab==="website"&&state.view==="pages"?state.page:"",state.tab==="articles"?state.article:"",state.pane===undefined?"":"pane-"+state.pane].filter(Boolean).map(encodeURIComponent).join("/");
+ const hash="#"+[state.tab,state.tab==="website"?state.view:"",state.tab==="website"&&state.view==="pages"?state.page:"",state.tab==="articles"?state.article:"",state.tab==="keywords"?state.kwView:"",state.pane===undefined?"":"pane-"+state.pane].filter(Boolean).map(encodeURIComponent).join("/");
  const current=history.state?.npeDashboard;
  if(current&&JSON.stringify(current)===JSON.stringify(state)&&!replace)return;
  history[replace||!current?"replaceState":"pushState"]({...history.state,npeDashboard:state},"",hash);
@@ -71,18 +71,19 @@ window.addEventListener("popstate",event=>{
    if(state.view==="activity")cmsForm.hidden=false;
   }
   if(state.tab==="articles"){if(!state.article)$("#seoForm").hidden=true;else if(seoEditing?.id===state.article||state.article==="new")$("#seoForm").hidden=false;else{const item=seoItems.find(x=>x.id===state.article);if(item)editSeoArticle(item);}}
+  if(state.tab==="keywords")openKeywordWorkspace(state.kwView||"overview",false);
   if(Number.isInteger(state.pane))document.querySelector("#tab-"+state.tab+" .dashPaneNav [data-pane='"+state.pane+"']")?.click();
  }finally{navRestoring=false;}
 });
 function changeTab(name){
  const page=document.getElementById("tab-"+name);if(!page)return;
- navTab=name;recordDashboardNav({tab:name,view:name==="website"?npeCmsView:undefined,page:name==="website"?$("#cmsPagePicker").value:undefined,article:undefined,pane:undefined});
+ navTab=name;recordDashboardNav({tab:name,view:name==="website"?npeCmsView:undefined,page:name==="website"?$("#cmsPagePicker").value:undefined,article:undefined,pane:undefined,kwView:name==="keywords"?"overview":undefined});
  const group=NPE_PAGE_GROUP[name]||"home",workspace=NPE_WORKSPACES[group];
  sessionStorage.setItem("npe-dashboard-tab",name);
  if(name==="whatsapp"&&ownerSignedIn)void loadWhatsAppInbox();
  if(name==="website"&&ownerSignedIn){void loadWebsiteCMS();}
  if(name==="articles"&&ownerSignedIn)void loadSeoArticles();
- if(name==="keywords"&&ownerSignedIn)void loadKeywords();
+ if(name==="keywords"&&ownerSignedIn){openKeywordWorkspace("overview",false);void loadKeywords();}
  if(name==="reviews"&&ownerSignedIn)void loadOwnerReviews();
  if(name==="summary"&&ownerSignedIn)void loadQuickEditor();
  if(name==="analytics"&&ownerSignedIn)void loadDashboardAnalytics();
@@ -244,7 +245,7 @@ async function enterOwnerDashboard(){
  $("#unlockPanel").hidden=true;$("#adminContent").hidden=false;$("#lock").hidden=false;$("#dashBack").hidden=false;
  const previous=history.state?.npeDashboard;
  navRestoring=true;
- try{changeTab(previous?.tab||sessionStorage.getItem("npe-dashboard-tab")||"summary");if(previous?.tab==="website"){if(previous.page)$("#cmsPagePicker").value=previous.page;cmsView(previous.view==="activity"?"published":previous.view||"published");}}finally{navRestoring=false;}
+ try{changeTab(previous?.tab||sessionStorage.getItem("npe-dashboard-tab")||"summary");if(previous?.tab==="keywords")openKeywordWorkspace(previous.kwView||"overview",false);if(previous?.tab==="website"){if(previous.page)$("#cmsPagePicker").value=previous.page;cmsView(previous.view==="activity"?"published":previous.view||"published");}}finally{navRestoring=false;}
  recordDashboardNav({tab:navTab,view:navTab==="website"?npeCmsView:undefined,page:navTab==="website"?$("#cmsPagePicker").value:undefined},true);
  await refresh();
 }
@@ -2363,6 +2364,7 @@ $("#ownerReviewMore").onclick=()=>void loadOwnerReviews(false);
 let kwData={plans:[],paths:[],observations:[]},kwEditing=null,kwBusy=false;
 const kwForm=$("#kwForm");
 function kwEdit(item=null){
+ openKeywordWorkspace("manage");
  kwEditing=item;kwForm.reset();kwForm.hidden=false;
  $("#kwTarget").innerHTML='<option value="">Belum dipetakan</option>'+kwData.paths.map(p=>'<option value="'+esc(p)+'">'+esc(p)+'</option>').join("");
  if(item){for(const [k,v] of Object.entries({...item,...item.manual})){const el=kwForm.elements.namedItem(k);if(el&&k!=="active")el.value=v??"";}kwForm.elements.namedItem("active").checked=!!item.active;}
@@ -2486,8 +2488,28 @@ function drawRankReview(r){
  status.textContent="Diperiksa "+r.checked_at+" · Final "+period(r.final_period)+" ("+r.final_status+") · Sementara "+period(r.fresh_period)+" ("+r.fresh_status+") · Pembanding "+period(r.previous_period);
  metrics.innerHTML=[["URL dipantau",r.coverage],["Top 10 terukur",r.top10],["Quick win terukur",r.quick_wins],["Pemulihan Top 10",r.recover],["Sinyal awal",r.early]].map(([k,v])=>'<div class="panel"><small>'+esc(k)+'</small><h3>'+esc(v)+'</h3></div>').join("");
  const labels={PROTECT_TOP10:"Pertahankan Top 10",RECOVER_TOP10:"Pulihkan Top 10",QUICK_WIN:"Peluang Top 10",EARLY_TOP10:"Sinyal awal Top 10",EARLY_QUICK_WIN:"Sinyal awal peluang",CHECK_CANONICAL_INTENT:"Periksa bahasa/lokasi/URL",REVIEW_UNMAPPED:"Petakan intent",BUILD_RELEVANCE:"Perkuat relevansi",MONITOR_LOW_SAMPLE:"Pantau sampel kecil",PRIOR_TOP10_NO_DATA:"Data Top 10 sebelumnya belum terlihat",NO_DATA:"Belum ada data"};
- pairs.innerHTML=(r.pairs||[]).map(p=>'<article class="panel kwCard"><small>'+esc(labels[p.action]||p.action)+' · '+esc(p.mode==="FINAL"?"Final":"Sementara")+'</small><h4>'+esc(p.query)+'</h4><p>'+esc(p.path)+'</p><p>Posisi '+esc(p.position==null?"N/A":p.position.toFixed(1))+' · '+esc(p.impressions??"N/A")+' impresi · '+esc(p.clicks??"N/A")+' klik'+(p.prior_position!=null?" · posisi sebelumnya "+esc(p.prior_position.toFixed(1)):"")+'</p>'+(p.expected_path&&p.expected_path!==p.path?'<p>Sasaran: '+esc(p.expected_path)+'</p>':'')+'<p>'+esc(p.recommendation)+'</p></article>').join("")||"<p>Belum ada pasangan terukur.</p>";
- pages.innerHTML=(r.pages||[]).map(p=>'<article class="panel kwCard"><small>'+esc(labels[p.action]||p.action)+' · Index '+esc(p.indexing)+'</small><p><a href="'+esc(p.path)+'" target="_blank" rel="noopener noreferrer">'+esc(p.path)+'</a></p><p>'+esc(p.target_keywords.join(" · ")||"Belum ada keyword dipetakan")+'</p><p>'+esc(p.recommendation)+'</p></article>').join("");
+ pageKeywordRows("#kwRankReviewPairs",(r.pairs||[]).map(p=>'<article class="panel kwCard"><small>'+esc(labels[p.action]||p.action)+' · '+esc(p.mode==="FINAL"?"Final":"Sementara")+'</small><h4>'+esc(p.query)+'</h4><p>'+esc(p.path)+'</p><p>Posisi '+esc(p.position==null?"N/A":p.position.toFixed(1))+' · '+esc(p.impressions??"N/A")+' impresi · '+esc(p.clicks??"N/A")+' klik'+(p.prior_position!=null?" · posisi sebelumnya "+esc(p.prior_position.toFixed(1)):"")+'</p>'+(p.expected_path&&p.expected_path!==p.path?'<p>Sasaran: '+esc(p.expected_path)+'</p>':'')+'<p>'+esc(p.recommendation)+'</p></article>'),{empty:"Belum ada data."});
+ pageKeywordRows("#kwRankReviewPages",(r.pages||[]).map(p=>'<article class="panel kwCard"><small>'+esc(labels[p.action]||p.action)+' · Index '+esc(p.indexing)+'</small><p><a href="'+esc(p.path)+'" target="_blank" rel="noopener noreferrer">'+esc(p.path)+'</a></p><p>'+esc(p.target_keywords.join(" · ")||"Belum ada keyword dipetakan")+'</p><p>'+esc(p.recommendation)+'</p></article>'),{empty:"Belum ada data."});
+}
+
+
+const kwWorkspaceKeys=["overview","ranking","strategy","manage","volume","performance","competitors","sources"];
+function openKeywordWorkspace(key,record=true){
+ if(!kwWorkspaceKeys.includes(key))key="overview";
+ kwWorkspaceView=key;
+ for(const k of kwWorkspaceKeys){$("#kwView-"+k).hidden=k!==key;$("#kwNav-"+k).setAttribute("aria-pressed",String(k===key));}
+ if(record)recordDashboardNav({kwView:key});
+}
+for(const key of kwWorkspaceKeys)$("#kwNav-"+key).onclick=()=>openKeywordWorkspace(key);
+const kwPaged=new Map();
+function pageKeywordRows(id,rows,{prefix="",empty="Belum ada data.",after=null}={}){
+ const state={rows,prefix,empty,after,page:0};kwPaged.set(id,state);drawKeywordRows(id);
+}
+function drawKeywordRows(id){
+ const s=kwPaged.get(id);if(!s)return;const size=10,pages=Math.max(1,Math.ceil(s.rows.length/size)),from=s.page*size,to=Math.min(from+size,s.rows.length);
+ $(id).innerHTML=s.prefix+(s.rows.slice(from,to).join("")||'<p>'+esc(s.empty)+'</p>')+(pages>1?'<div class="kwPageControls"><button type="button" class="outline small" data-kw-page="prev" '+(s.page===0?'disabled':'')+'>‹ Sebelumnya</button><span>'+ (from+1)+'–'+to+' / '+s.rows.length+'</span><button type="button" class="outline small" data-kw-page="next" '+(s.page>=pages-1?'disabled':'')+'>Berikutnya ›</button></div>':'');
+ $(id).querySelectorAll("[data-kw-page]").forEach(b=>b.onclick=()=>{const next=s.page+(b.dataset.kwPage==="next"?1:-1);if(next>=0&&next<pages){s.page=next;drawKeywordRows(id);}});
+ if(s.after)s.after();
 }
 
 function renderKeywords(){
@@ -2505,19 +2527,19 @@ function renderKeywords(){
   (Number.isInteger(latest?.signals?.gsc_raw_rows)?" · Baris Google sebelum filter: "+latest.signals.gsc_raw_rows:"")+
   " · Sinyal publik: "+(latest?.signals?.status==="MEASURED"?"sampel "+latest.signals.sample+" posting, 14 hari":"N/A");
  const visible=plans.filter(p=>(!q||p.keyword.toLowerCase().includes(q)||p.target_path.includes(q))&&(!lang||p.locale===lang)&&(active===""||String(p.active)===active)).sort((a,b)=>(rankingById.get(a.id)?.order??999)-(rankingById.get(b.id)?.order??999));
- $("#kwList").innerHTML=visible.map(p=>{
+ pageKeywordRows("#kwList",visible.map(p=>{
   const rows=observations.filter(o=>o.normalized===p.normalized),m=p.manual||{},signal=latest?.signals?.counts?.[p.cluster],mapped=p.target_path&&kwData.paths.includes(p.target_path),conflict=rows.length>1||rows.some(o=>mapped&&o.path!==p.target_path);
   const rank=rankingById.get(p.id),actions={QUICK_WIN:"Prioritas: bandingkan intent dan isi dengan hasil Google teratas; perkuat halaman target dan tautan internal.",PROTECT_TOP10:"Pertahankan: cek CTR, judul dan konversi tanpa mengubah URL.",BUILD_RELEVANCE:"Perkuat relevansi dan otoritas; evaluasi gap sebelum revisi."};
   const rankHtml=rank?'<p><strong>'+esc(actions[rank.action])+'</strong><br><small>'+esc(rank.delta?"Perubahan vs periode pembanding: posisi "+(rank.delta.position>=0?"+":"")+rank.delta.position.toFixed(1)+" (positif = membaik) · klik "+rank.delta.clicks+" · impresi "+rank.delta.impressions+" · CTR "+rank.delta.ctr.toFixed(1)+" poin persen":"Belum ada pasangan pembanding terukur")+'</small></p>':"";
-  return '<article class="panel kwCard"><small>'+esc(p.locale.toUpperCase()+" · "+p.cluster+" · "+p.intent+" · P"+p.priority+" · "+p.origin)+'</small><h4>'+esc(p.keyword)+'</h4><p><strong>Sasaran:</strong> '+esc(mapped?p.target_path:p.target_path?"URL lama tidak lagi terbit":"Belum dipetakan")+'</p>'+
+  return '<details class="panel kwCard"><summary><strong>'+esc(p.keyword)+'</strong><br><small>'+esc(p.locale.toUpperCase()+" · "+p.cluster+" · "+p.intent+" · P"+p.priority+" · "+p.origin)+'</small></summary><p><strong>Sasaran:</strong> '+esc(mapped?p.target_path:p.target_path?"URL lama tidak lagi terbit":"Belum dipetakan")+'</p>'+
    '<p>Volume/bulan: <strong>'+esc(m.volume??(m.volume_min!=null&&m.volume_max!=null?m.volume_min+"–"+m.volume_max:"N/A"))+'</strong> · Difficulty: <strong>'+esc(m.difficulty??"N/A")+'</strong><br>Sinyal klaster: '+esc(signal??"N/A")+(m.source?'<br><small>'+esc([m.source,m.period,m.country,m.device,m.checked].filter(Boolean).join(" · "))+'</small>':"")+'</p>'+
    ((m.impressions!==null&&m.impressions!==undefined||m.position!==null&&m.position!==undefined)?'<p><strong>GSC manual:</strong> '+esc(m.impressions??"N/A")+' impressions · '+esc(m.clicks??"N/A")+' klik · posisi '+esc(m.position??"N/A")+'</p>':"")+
    (rows.length?'<div class="kwObserved"><strong>GSC — URL aktual</strong>'+rows.map(o=>'<p>'+esc(o.path)+'<br><small>'+o.impressions+' impressions · '+o.clicks+' klik · '+(o.clicks/o.impressions*100).toFixed(1)+'% CTR · posisi '+o.position.toFixed(1)+'</small></p>').join("")+'</div>':'<p class="feedback">GSC: N/A (tidak ada baris terukur)</p>')+
    rankHtml+(conflict?'<p class="feedback">Periksa potensi konflik URL/intent; tidak otomatis dianggap kanibalisasi.</p>':"")+
    (m.competitors?'<p><strong>Kompetitor/gap:</strong> '+esc(m.competitors)+'</p>':"")+
-   '<button type="button" class="outline small" data-kw-edit="'+esc(p.id)+'">Edit / petakan</button></article>';
- }).join("")||"<p>Belum ada keyword pada filter ini.</p>";
- $("#kwAllObserved").innerHTML=observations.filter(o=>!q||o.query.toLowerCase().includes(q)||o.path.includes(q)).map(o=>'<article class="panel kwCard"><strong>'+esc(o.query)+'</strong><p>'+esc(o.path)+'</p><small>'+o.impressions+' impressions · '+o.clicks+' klik · '+(o.clicks/o.impressions*100).toFixed(1)+'% CTR · posisi '+o.position.toFixed(1)+'</small></article>').join("")||"<p>Belum ada pasangan terukur.</p>";
+   '<button type="button" class="outline small" data-kw-edit="'+esc(p.id)+'">Edit / petakan</button></details>';
+ }),{empty:"Belum ada keyword pada filter ini.",after:()=>$("#kwList").querySelectorAll("[data-kw-edit]").forEach(b=>b.onclick=()=>kwEdit(plans.find(p=>p.id===b.dataset.kwEdit)))});
+ pageKeywordRows("#kwAllObserved",observations.filter(o=>!q||o.query.toLowerCase().includes(q)||o.path.includes(q)).map(o=>'<article class="panel kwCard"><strong>'+esc(o.query)+'</strong><p>'+esc(o.path)+'</p><small>'+o.impressions+' impressions · '+o.clicks+' klik · '+(o.clicks/o.impressions*100).toFixed(1)+'% CTR · posisi '+o.position.toFixed(1)+'</small></article>'),{empty:"Belum ada pasangan terukur."});
  $("#kwList").querySelectorAll("[data-kw-edit]").forEach(b=>b.onclick=()=>kwEdit(plans.find(p=>p.id===b.dataset.kwEdit)));
 }
 
@@ -2529,7 +2551,7 @@ function renderCompetitors(){
  const rows=kwCompetitorData.filter(r=>(!cluster||r.cluster===cluster)&&(!source||r.source===source));
  const web=kwCompetitorData.filter(r=>r.source==="WEB_RESEARCH").length,google=kwCompetitorData.filter(r=>r.source==="GOOGLE_MANUAL").length;
  say("#kwCompetitorStatus",web+" bukti web · "+google+" observasi Google organik manual · "+rows.length+" ditampilkan. Ranking otomatis Google belum tersedia.",true);
- $("#kwCompetitorRows").innerHTML=rows.map(r=>'<article class="panel kwCard"><small>'+esc(r.cluster+" · "+r.keyword+" · "+r.result_type)+'</small><h4>'+esc(r.name)+'</h4><p>'+esc(r.source==="GOOGLE_MANUAL"?"Google organik #"+r.rank+" · "+r.country+" · "+r.language+" · "+r.device:"Benchmark web · posisi Google N/A · negara/perangkat tidak ditentukan")+' · '+esc(r.checked)+'</p><p><a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Buka sumber kompetitor ↗</a> · <a href="'+esc(r.target_path)+'" target="_blank" rel="noopener noreferrer">Halaman NPE ↗</a></p><p>'+esc(r.evidence)+'</p><p><strong>Peluang:</strong> '+esc(r.opportunity)+'</p></article>').join("")||"<p>Belum ada bukti untuk filter ini.</p>";
+ pageKeywordRows("#kwCompetitorRows",rows.map(r=>'<article class="panel kwCard"><small>'+esc(r.cluster+" · "+r.keyword+" · "+r.result_type)+'</small><h4>'+esc(r.name)+'</h4><p>'+esc(r.source==="GOOGLE_MANUAL"?"Google organik #"+r.rank+" · "+r.country+" · "+r.language+" · "+r.device:"Benchmark web · posisi Google N/A · negara/perangkat tidak ditentukan")+' · '+esc(r.checked)+'</p><p><a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Buka sumber kompetitor ↗</a> · <a href="'+esc(r.target_path)+'" target="_blank" rel="noopener noreferrer">Halaman NPE ↗</a></p><p>'+esc(r.evidence)+'</p><p><strong>Peluang:</strong> '+esc(r.opportunity)+'</p></article>'),{empty:"Belum ada bukti untuk filter ini."});
 }
 async function loadCompetitors(){
  if(!ownerSignedIn)return;const generation=++kwCompetitorGeneration;
@@ -2545,24 +2567,24 @@ function plannerInput(){return {market:$("#kwPlannerMarket").value||"GLOBAL",loc
 function renderPlannerBaseline(){
  const plans=kwData.plans.filter(p=>p.manual?.source?.startsWith("Google Keyword Planner – Keyword Stats ")&&p.manual.volume_min!=null&&p.manual.volume_max!=null);
  const fmt=n=>Number(n).toLocaleString("id-ID");
- $("#kwPlannerBaseline").innerHTML=plans.map(p=>'<article class="panel kwCard"><strong>'+esc(p.keyword)+'</strong><p>'+fmt(p.manual.volume_min)+'–'+fmt(p.manual.volume_max)+' / bulan</p><small>'+esc([p.manual.source,p.manual.period,p.manual.country,p.manual.checked].filter(Boolean).join(" · "))+'</small><p class="feedback">'+esc(p.manual.notes||"")+'</p></article>').join("")||"<p>Belum ada baseline CSV.</p>";
+ pageKeywordRows("#kwPlannerBaseline",plans.map(p=>'<article class="panel kwCard"><strong>'+esc(p.keyword)+'</strong><p>'+fmt(p.manual.volume_min)+'–'+fmt(p.manual.volume_max)+' / bulan</p><small>'+esc([p.manual.source,p.manual.period,p.manual.country,p.manual.checked].filter(Boolean).join(" · "))+'</small><p class="feedback">'+esc(p.manual.notes||"")+'</p></article>'),{empty:"Belum ada baseline CSV."});
 }
 function renderPlannerReport(r){
  renderPlannerBaseline();
  const comparison=r?.baseline_comparison||[],labels={NO_API_ROW:"Belum ada baris API",AMBIGUOUS_GROUP:"Kelompok ambigu",PERIOD_UNVERIFIED:"Periode berbeda / belum terverifikasi",VARIANT_GROUP:"Varian digabung; jangan bandingkan langsung",METRICS_UNAVAILABLE:"Metrik API tidak tersedia",WITHIN_RANGE:"Dalam rentang baseline (bukan bukti akurasi pasti)",OUTSIDE_RANGE:"Di luar rentang; periksa perubahan estimasi"};
- $("#kwPlannerComparison").innerHTML=comparison.map(x=>'<p><strong>'+esc(x.keyword)+'</strong> · '+esc(labels[x.status]||x.status)+' · API '+esc(x.estimate??"N/A")+' · baseline '+esc(x.min+"–"+x.max)+' · '+esc(x.period)+'</p>').join("")||"<p>Belum ada hasil API yang sebanding (Global · semua bahasa · Google Search).</p>";
+ pageKeywordRows("#kwPlannerComparison",comparison.map(x=>'<p><strong>'+esc(x.keyword)+'</strong> · '+esc(labels[x.status]||x.status)+' · API '+esc(x.estimate??"N/A")+' · baseline '+esc(x.min+"–"+x.max)+' · '+esc(x.period)+'</p>'),{empty:"Belum ada hasil API yang sebanding."});
  const status={NOT_CONFIGURED:"Secret Customer ID atau kredensial belum lengkap.",APPROVAL_REQUIRED:"Konfigurasi tersedia. Aktivasi API menunggu konfirmasi permissible use dari Google untuk tujuan riset yang direncanakan. Gunakan jalur manual jika tersedia.",NOT_RUN:"Belum ada laporan.",RUNNING:"Riset berjalan.",DONE:"Laporan selesai.",PARTIAL:"Sebagian permintaan gagal.",ERROR:"Riset gagal."}[r?.status]||"Belum tersedia.";
  say("#kwPlannerStatus",status+(r?.scope?" · "+r.scope.market+" / "+r.scope.locale.toUpperCase()+" · "+r.scope.network:"")+(r?.checked_at?" · "+r.checked_at:"")+(r?.cooldown?" · Laporan terakhir masih berlaku.":"")+(r?.error?" · "+r.error:""),r?.status==="DONE");
  $("#kwPlannerRun").disabled=kwPlannerBusy||r?.status==="APPROVAL_REQUIRED"||r?.status==="NOT_CONFIGURED";
  for(const [key,id] of [["historical","#kwPlannerHistory"],["ideas","#kwPlannerIdeas"]]){
   const s=r?.sections?.[key],rows=s?.rows||[],fmt=v=>v==null?"N/A":Number(v).toLocaleString("id-ID");
-  $(id).innerHTML='<p class="feedback">'+esc(s?s.status+(s.error?" · "+s.error:"")+(s.raw_rows!=null?" · "+s.raw_rows+" baris mentah, "+s.measured+" terukur":"")+(s.truncated?" · hasil dibatasi":""):"Belum tersedia")+'</p>'+rows.map(o=>{
+  pageKeywordRows(id,rows.map(o=>{
    const known=kwData.plans.some(p=>(r.scope.locale==="all"||p.locale===r.scope.locale)&&p.normalized===o.keyword.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," "));
    return '<article class="panel kwCard"><strong>'+esc(o.keyword)+'</strong><p>Estimasi pencarian/bulan: <strong>'+esc(fmt(o.avg_monthly_searches))+'</strong> · Competition Ads: '+esc(o.ads_competition??"N/A")+' ('+esc(fmt(o.ads_competition_index))+')</p>'+
     (o.close_variants?.length?'<small>Variasi dekat (angka bersama): '+esc(o.close_variants.join(", "))+'</small>':"")+
     (o.monthly?.length?'<details><summary>Riwayat bulanan</summary>'+o.monthly.map(m=>'<p>'+esc(m.month)+' · '+esc(fmt(m.searches))+'</p>').join("")+'</details>':"")+
     (key==="ideas"&&!known?'<p class="feedback">Kandidat baru · tinjau relevansi sebelum menambah pada rencana keyword.</p>':"")+'</article>';
-  }).join("");
+  }),{prefix:'<p class="feedback">'+esc(s?s.status+(s.error?" · "+s.error:"")+(s.raw_rows!=null?" · "+s.raw_rows+" baris mentah, "+s.measured+" terukur":"")+(s.truncated?" · hasil dibatasi":""):"Belum tersedia")+'</p>'});
  }
 }
 async function loadPlannerReport(refresh=false){
@@ -2600,14 +2622,14 @@ function renderKeywordPerformance(r){
  for(const [kind,id] of [["queries","#kwPerfQueries"],["pages","#kwPerfPages"],["pairs","#kwPerfPairs"]]){
   const s=sec[kind],rows=s?.rows||[];
   const notes=s?" · mentah "+s.raw_rows+" · ditolak "+s.rejected+(s.truncated?" · batas 300 tercapai":"")+(s.first_incomplete?" · awal data belum lengkap "+s.first_incomplete:""):"";
-  $(id).innerHTML='<p class="feedback">'+esc(s?.status==="ERROR"?gscKeywordError(s.error):s?s.status+notes:"Belum tersedia")+'</p>'+rows.map(o=>{
+  pageKeywordRows(id,rows.map(o=>{
    const newQuery=o.query&&!kwData.plans.some(p=>p.normalized===o.query.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," "));
    const mismatch=o.language_hint&&o.page_language&&o.language_hint!==o.page_language;
    return '<article class="panel kwCard"><strong>'+esc(o.query||o.path)+'</strong>'+(o.query&&o.path?'<p>'+esc(o.path)+'</p>':"")+
     '<small>'+esc(o.impressions+" impressions · "+o.clicks+" klik · "+fmt(o.ctr*100)+"% CTR · posisi "+fmt(o.position))+'</small>'+
     (newQuery?'<p>Keyword baru terdeteksi'+(range?.mode==="fresh"?" · kandidat sementara, belum menjadi baseline final":"")+'</p>':"")+
     (mismatch?'<p class="feedback">Periksa bahasa: dugaan query '+esc(o.language_hint.toUpperCase())+' / halaman '+esc(o.page_language.toUpperCase())+'. Bukan bukti kesalahan hreflang.</p>':"")+'</article>';
-  }).join("");
+  }),{prefix:'<p class="feedback">'+esc(s?.status==="ERROR"?gscKeywordError(s.error):s?s.status+notes:"Belum tersedia")+'</p>'});
  }
 }
 async function loadKeywordPerformance(refresh=false){
