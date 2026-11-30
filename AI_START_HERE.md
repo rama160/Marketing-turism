@@ -1,3 +1,6 @@
+## Ranking protection — historical Top 10
+- 0039 stores actual Top10 signals separately per report scope for 90 days, backfill from archived data. Ranking card preserves past signals without inflating current Top10, distinguishes N/A vs measured outside Top10. Wrong-location queries stay observational. Dream Beach target correct Nusa Lembongan; owner review required for any new public links/content. No external SERP.
+
 ## Speed audit evidence
 - Baseline 6 mobile Lighthouse pages measured (scores 92–99), home/Lembongan LCP 2.95/3.02s. Targeted image delivery/cache/preload fixes, post-deploy same-page retest required. Original images/content unchanged. Actual field CWV not available from Lighthouse.
 

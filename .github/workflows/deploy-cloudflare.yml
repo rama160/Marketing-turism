@@ -57,6 +57,7 @@ jobs:
           npx --yes wrangler@4 d1 execute marketing-turism-db --remote --file=database/migrations/0036_seo_action_manager.sql
           npx --yes wrangler@4 d1 execute marketing-turism-db --remote --file=database/migrations/0037_seo_mapping_repair.sql
           npx --yes wrangler@4 d1 execute marketing-turism-db --remote --file=database/migrations/0038_seo_technical.sql
+          npx --yes wrangler@4 d1 execute marketing-turism-db --remote --file=database/migrations/0039_seo_top10_watch.sql
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

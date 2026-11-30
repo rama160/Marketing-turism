@@ -14,7 +14,7 @@ test("all active keyword plans retain N/A; actual wrong URL is distinct; provisi
 });
 test("D1 archives distinct periods, updates only newer report, preserves missing point and legacy partial",async()=>{
  const s=new DatabaseSync(":memory:");s.exec("CREATE TABLE seo_performance_reports(cache_key TEXT PRIMARY KEY,status TEXT,report_json TEXT);CREATE TABLE seo_rank_reviews(day TEXT PRIMARY KEY,checked_at TEXT,report_json TEXT);CREATE TABLE seo_keyword_plans(id TEXT,keyword TEXT,normalized TEXT,locale TEXT,cluster TEXT,intent TEXT,target_path TEXT,active INTEGER,topic TEXT,version INTEGER,updated_at TEXT);CREATE TABLE seo_indexing_checks(url TEXT,status TEXT);CREATE TABLE seo_competitor_evidence(keyword TEXT,cluster TEXT,target_path TEXT,source TEXT,checked TEXT,name TEXT,opportunity TEXT);CREATE TABLE seo_articles(slug TEXT,draft_json TEXT,published_json TEXT);");
- s.exec(readFileSync("database/migrations/0034_seo_rank_history.sql","utf8"));
+ s.exec(readFileSync("database/migrations/0034_seo_rank_history.sql","utf8"));s.exec(readFileSync("database/migrations/0039_seo_top10_watch.sql","utf8"));
  const db={prepare(sql){const st=s.prepare(sql),w=args=>({first:async()=>st.get(...args),all:async()=>({results:st.all(...args)}),run:async()=>({meta:{changes:st.run(...args).changes}})});return {...w([]),bind:(...args)=>w(args)};},async batch(stmts){for(const st of stmts)await st.run();}};
  const put=(period,stamp,rows)=>s.prepare("INSERT OR REPLACE INTO seo_performance_reports VALUES(?,'DONE',?)").run(period,JSON.stringify(report(stamp,rows,period)));
  try{
@@ -24,10 +24,18 @@ test("D1 archives distinct periods, updates only newer report, preserves missing
  const h=await readRankDashboard(db,[a],{period:"7d:fresh",keyword:q,path:a},Date.parse("2026-11-29T03:00:00Z"));
  assert.deepEqual(h.points.map(x=>x.position),[9,null]);assert.equal(h.retention_days,90);
  const h2=await readRankDashboard(db,[a],{period:"24h",keyword:q,path:a},Date.parse("2026-11-29T03:00:00Z"));assert.deepEqual(h2.points.map(x=>x.position),[60]);
- const current=await readRankDashboard(db,[a],{period:"7d:fresh"},Date.parse("2026-11-29T03:00:00Z"));assert.equal(current.items[0].keyword,"other");
+ const current=await readRankDashboard(db,[a],{period:"7d:fresh"},Date.parse("2026-11-29T03:00:00Z"));assert.equal(current.items[0].keyword,"other");const historic=current.items.find(x=>x.keyword===q);assert.equal(historic.kind,"HISTORICAL");assert.equal(historic.position,null);assert.equal(historic.prior_top10.position,9);assert.equal(historic.prior_top10.status,"NO_CURRENT_DATA");assert.equal(current.counts.top10,0);assert.equal(current.counts.watch,1);
  await assert.rejects(()=>readRankDashboard(db,[a],{period:"7d:fresh",keyword:q,path:"https://evil.example"}));
  s.prepare("INSERT INTO seo_articles VALUES(?,?,?)").run("guide-one",JSON.stringify({_research:{topic:"guide"}}),"{}");
  s.exec("INSERT INTO seo_keyword_plans VALUES('1','info','info','en','west','PLAN','',1,'guide',1,'');INSERT INTO seo_keyword_plans VALUES('2','buy','buy','en','west','BUY','',1,'guide',1,'');");
  await mapPublishedGuideKeywords(db);assert.equal(s.prepare("SELECT target_path FROM seo_keyword_plans WHERE id='1'").get().target_path,"/en/articles/guide-one");assert.equal(s.prepare("SELECT target_path FROM seo_keyword_plans WHERE id='2'").get().target_path,"");
  }finally{s.close();}
+});
+
+test("prior Top10 from another scope never becomes the selected period position; wrong location is flagged",()=>{
+ const p="/en/experiences/nusa-lembongan-island-tour-dream-beach",q="dream beach nusa penida",stamp="2026-11-28T03:00:00Z",now=Date.parse("2026-11-30T03:00:00Z");
+ const watch=[{...row(q,p,5),period:"7d:fresh",checked_at:stamp,range:{start:"2026-11-22",end:"2026-11-28"}}];
+ const r=buildRankDashboard({paths:[p],report:report("2026-11-30T01:00:00Z",[],"24h"),watch,period:"24h",now});
+ assert.equal(r.counts.top10,0);assert.equal(r.counts.watch,1);assert.equal(r.items[0].position,null);assert.equal(r.items[0].action,"CHECK_INTENT");assert.equal(r.items[0].prior_top10.location_mismatch,true);assert.equal(r.items[0].prior_top10.period,"7d:fresh");
+ const next=buildRankDashboard({paths:[p],report:report("2026-11-30T01:00:00Z",[row(q,p,32)],"24h"),watch,period:"24h",now});assert.equal(next.items[0].position,32);assert.equal(next.items[0].prior_top10.status,"CURRENT_OUTSIDE_TOP10");
 });

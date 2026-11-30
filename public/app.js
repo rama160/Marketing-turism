@@ -2381,7 +2381,7 @@ function kwEdit(item=null){
 
 let rankData=null,rankGeneration=0,rankDetailGeneration=0,rankGroup=null,rankPage=0;
 const rankPageSize=10;
-const rankGroupNames={targets:"Keyword target",measured:"Pasangan terukur",top10:"Posisi 1–10",quick:"Posisi 11–30",unmapped:"Belum dipetakan"};
+const rankGroupNames={targets:"Keyword target",measured:"Pasangan terukur",top10:"Posisi 1–10",quick:"Posisi 11–30",watch:"Pernah Top 10",unmapped:"Belum dipetakan"};
 const rankFmt=x=>x==null?"N/A":Number(x).toFixed(1);
 const rankPeriodLabel=p=>p==="24h"?"24 jam sementara":p==="28d:final"?"28 hari final":"7 hari sementara";
 const rankRange=r=>r?(r.start_hour&&r.end_hour?r.start_hour+" – "+r.end_hour:r.start+" – "+r.end+" (Pacific)"):"N/A";
@@ -2390,7 +2390,7 @@ const rankPairKey=x=>String(x.keyword).normalize("NFKC").trim().toLowerCase().re
 function rankGroups(items){
  const indexed=items.map((x,i)=>({...x,i})),targets=indexed.filter(x=>x.kind==="TARGET"),seen=new Set();
  const measured=indexed.filter(x=>{if(!rankMeasured(x))return false;const k=rankPairKey(x);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>a.position-b.position||b.impressions-a.impressions);
- return {targets,measured,top10:measured.filter(x=>x.position<=10),quick:measured.filter(x=>x.position>10&&x.position<=30),unmapped:targets.filter(x=>!x.path)};
+ return {targets,measured,top10:measured.filter(x=>x.position<=10),quick:measured.filter(x=>x.position>10&&x.position<=30),watch:indexed.filter(x=>x.prior_top10).sort((a,b)=>String(b.prior_top10.checked_at).localeCompare(String(a.prior_top10.checked_at))),unmapped:targets.filter(x=>!x.path)};
 }
 function closeRankDetail(){++rankDetailGeneration;$("#rankDetail").hidden=true;$("#rankGraph").innerHTML="";$("#rankPoints").innerHTML="";}
 function closeRankGroup(){rankGroup=null;rankPage=0;$("#rankSearch").value="";closeRankDetail();renderRankDashboard();}
@@ -2420,7 +2420,7 @@ function renderRankDashboard(){
  $("#rankGroupTitle").textContent=rankGroupNames[rankGroup]+" · "+all.length;
  $("#rankGroupStatus").textContent=visible.length?(from+1)+"–"+to+" dari "+visible.length+(q?" hasil pencarian · "+all.length+" dalam kelompok":" keyword/pasangan"):"Tidak ada hasil dalam kelompok ini.";
  const labels={HOLD:"Pertahankan",EARLY:"Sinyal awal",SUPPORT:"Artikel pendukung",RECOVER:"Analisis pemulihan",MAP:"Petakan keyword",TECHNICAL:"Periksa teknis",NO_DATA:"Belum terukur",CHECK_INTENT:"Periksa intent/bahasa",REVIEW:"Analisis relevansi"};
- $("#rankList").innerHTML=page.map(x=>'<details class="rankKeywordRow"><summary><span class="rankKeywordMain"><strong>'+esc(x.keyword)+'</strong><small>'+esc(x.kind==="TARGET"?"Target "+(x.locale||"").toUpperCase():"URL aktual GSC")+' · '+esc(labels[x.action]||x.action)+'</small></span><span class="rankKeywordPosition"><strong>'+esc(rankFmt(x.position))+'</strong><small>Posisi</small></span></summary><div class="rankKeywordBody"><p class="rankPath">'+esc(x.path||"Belum dipetakan")+'</p><p>'+esc(x.impressions??"N/A")+' impresi · '+esc(x.clicks??"N/A")+' klik · CTR '+esc(x.ctr==null?"N/A":rankFmt(x.ctr*100)+"%")+'</p><p>'+esc(x.recommendation)+'</p>'+(x.path?'<p><small>Index '+esc(x.indexing)+'</small></p>':'')+(x.competitor?'<details><summary>Bukti kompetitor tercatat</summary><p>'+esc(x.competitor.name+" · "+x.competitor.source+" · "+x.competitor.checked+" · "+x.competitor.scope)+'</p><p>'+esc(x.competitor.opportunity)+'</p></details>':'<p class="feedback">Belum ada bukti kompetitor yang sesuai.</p>')+(x.path?'<button type="button" class="outline small" data-rank-history="'+x.i+'">Lihat historis</button>':'')+'</div></details>').join("");
+ $("#rankList").innerHTML=page.map(x=>'<details class="rankKeywordRow"><summary><span class="rankKeywordMain"><strong>'+esc(x.keyword)+'</strong><small>'+esc(x.kind==="TARGET"?"Target "+(x.locale||"").toUpperCase():x.kind==="HISTORICAL"?"Riwayat GSC":"URL aktual GSC")+' · '+esc(labels[x.action]||x.action)+'</small></span><span class="rankKeywordPosition"><strong>'+esc(rankFmt(x.position))+'</strong><small>Posisi</small></span></summary><div class="rankKeywordBody"><p class="rankPath">'+esc(x.path||"Belum dipetakan")+'</p><p>'+esc(x.impressions??"N/A")+' impresi · '+esc(x.clicks??"N/A")+' klik · CTR '+esc(x.ctr==null?"N/A":rankFmt(x.ctr*100)+"%")+'</p><p>'+esc(x.recommendation)+'</p>'+(x.prior_top10?'<p><strong>'+esc(({CURRENT_TOP10:"Top 10 pada periode pilihan",CURRENT_OUTSIDE_TOP10:"Di luar Top 10 pada periode pilihan",NO_CURRENT_DATA:"Belum ada data periode pilihan",REPORT_UNAVAILABLE:"Laporan belum tersedia"})[x.prior_top10.status]||x.prior_top10.status)+'</strong> · Top 10 terakhir '+esc(rankFmt(x.prior_top10.position))+' · '+esc(x.prior_top10.impressions)+' impresi · '+esc(rankPeriodLabel(x.prior_top10.period))+' · '+esc(x.prior_top10.checked_at)+' (UTC)'+(x.prior_top10.location_mismatch?' · lokasi keyword tidak sesuai':'')+'</p>':'')+(x.path?'<p><small>Index '+esc(x.indexing)+'</small></p>':'')+(x.competitor?'<details><summary>Bukti kompetitor tercatat</summary><p>'+esc(x.competitor.name+" · "+x.competitor.source+" · "+x.competitor.checked+" · "+x.competitor.scope)+'</p><p>'+esc(x.competitor.opportunity)+'</p></details>':'<p class="feedback">Belum ada bukti kompetitor yang sesuai.</p>')+(x.path?'<button type="button" class="outline small" data-rank-history="'+x.i+'">Lihat historis</button>':'')+'</div></details>').join("");
  $("#rankList").querySelectorAll("[data-rank-history]").forEach(b=>b.onclick=()=>void loadRankDetail(rankData.items[Number(b.dataset.rankHistory)]));
  $("#rankPagination").hidden=pages<=1;
  $("#rankPrev").disabled=rankPage===0;$("#rankNext").disabled=rankPage>=pages-1;$("#rankPageLabel").textContent=(rankPage+1)+" / "+pages;
@@ -2443,7 +2443,7 @@ function renderRankGraph(points){
 }
 async function loadRankDetail(item){
  if(!item?.path||!ownerSignedIn)return;
- const n=++rankDetailGeneration,period=rankData.period;$("#rankDetail").hidden=false;$("#rankDetailTitle").textContent=item.keyword+" · "+item.path;$("#rankDetailStatus").textContent="Memuat riwayat…";$("#rankGraph").innerHTML="";$("#rankPoints").innerHTML="";
+ const n=++rankDetailGeneration,period=rankGroup==="watch"&&item.prior_top10?item.prior_top10.period:rankData.period;$("#rankDetail").hidden=false;$("#rankDetailTitle").textContent=item.keyword+" · "+item.path;$("#rankDetailStatus").textContent="Memuat riwayat…";$("#rankGraph").innerHTML="";$("#rankPoints").innerHTML="";
  try{const r=await api("admin/seo/rank-history?"+new URLSearchParams({period,keyword:item.keyword,path:item.path}));if(n!==rankDetailGeneration||!ownerSignedIn)return;
  const pts=r.points||[];$("#rankDetailStatus").textContent=rankPeriodLabel(period)+" · "+pts.length+" snapshot harian · tanggal UTC. Riwayat lama dapat berupa sampel parsial.";
  $("#rankGraph").innerHTML=renderRankGraph(pts);

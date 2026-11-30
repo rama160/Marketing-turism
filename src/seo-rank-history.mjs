@@ -12,9 +12,13 @@ export async function archiveRankReports(db,now=Date.now()){
  const rows=(await db.prepare("SELECT cache_key,report_json FROM seo_performance_reports WHERE cache_key IN ('24h','7d:fresh','28d:final') AND status IN ('DONE','PARTIAL')").all()).results||[];
  const writes=[];
  for(const x of rows){const r=JSON.parse(x.report_json);if(!usable(r)||Date.parse(r.checked_at)<now-90*DAY)continue;
+  // Persist Top10 before the daily snapshot is overwritten. Each row contains its actual report scope.
+  const top=pairRows(r).filter(x=>x.position<=10).map(x=>({...x,normalized:norm(x.query)}));
+  if(top.length)writes.push(db.prepare("INSERT INTO seo_top10_watch(normalized,path,period,checked_at,range_json,observation_json) SELECT json_extract(value,'$.normalized'),json_extract(value,'$.path'),?,?,?,value FROM json_each(?) WHERE 1 ON CONFLICT(normalized,path,period) DO UPDATE SET checked_at=excluded.checked_at,range_json=excluded.range_json,observation_json=excluded.observation_json WHERE excluded.checked_at>seo_top10_watch.checked_at").bind(x.cache_key,r.checked_at,JSON.stringify(r.range),JSON.stringify(top)));
   writes.push(db.prepare("INSERT INTO seo_rank_history(day,period,checked_at,report_json) VALUES(?,?,?,?) ON CONFLICT(day,period) DO UPDATE SET checked_at=excluded.checked_at,report_json=excluded.report_json WHERE excluded.checked_at>seo_rank_history.checked_at").bind(r.checked_at.slice(0,10),x.cache_key,r.checked_at,x.report_json));
  }
  writes.push(db.prepare("DELETE FROM seo_rank_history WHERE day<?").bind(new Date(now-90*DAY).toISOString().slice(0,10)));
+ writes.push(db.prepare("DELETE FROM seo_top10_watch WHERE checked_at<?").bind(new Date(now-90*DAY).toISOString()));
  await db.batch(writes);
 }
 const locationMismatch=(q,p)=>/dream beach|devil.?s tears?/.test(norm(q))&&/\bnusa penida\b/.test(norm(q))&&!/\bnusa lembongan\b/.test(norm(q))&&p.includes("nusa-lembongan-island-tour");
@@ -29,7 +33,7 @@ const reason={
  CHECK_INTENT:"Periksa lokasi, bahasa atau target URL; jangan mengejar pencarian yang tidak sesuai.",
  REVIEW:"Tinjau bukti kompetitor dan kebutuhan pencarian; usulkan artikel/tautan yang relevan, bukan penulisan ulang."
 };
-export function buildRankDashboard({paths=[],plans=[],report=null,review=null,indexes=[],competitors=[],now=Date.now()}={}){
+export function buildRankDashboard({paths=[],plans=[],report=null,review=null,indexes=[],competitors=[],watch=[],period="7d:fresh",now=Date.now()}={}){
  const allowed=new Set(paths),rows=pairRows(report).filter(x=>allowed.has(x.path)),observed=new Map(rows.map(x=>[key(x.query,x.path),x]));
  const byQuery=new Map(),targets=new Map(),indexMap=new Map(indexes.map(x=>[x.url?.replace(/^https:\/\/nusapenidaexperiences\.com/,""),x.status]));
  const reviewMap=new Map((review?.pairs||[]).map(x=>[key(x.query,x.path),x]));
@@ -51,8 +55,27 @@ export function buildRankDashboard({paths=[],plans=[],report=null,review=null,in
  for(const p of plans){if(!p.active)continue;const path=allowed.has(p.target_path)?p.target_path:null,o=path?observed.get(key(p.keyword,path)):null;out.push(entry(p,o,path));if(o)covered.add(key(o.query,o.path));}
  for(const o of rows){if(!covered.has(key(o.query,o.path)))out.push(entry(null,o,o.path));}
  const order={TECHNICAL:0,RECOVER:1,CHECK_INTENT:2,EARLY:3,HOLD:4,SUPPORT:5,REVIEW:6,MAP:7,NO_DATA:8};
+ // Match historical observations by exact query + URL, never treat other periods as the current position.
+ const history=new Map();
+ for(const x of [...watch,...rows.filter(x=>x.position<=10).map(x=>({...x,period,checked_at:report?.checked_at,range:report?.range}))]){
+  if(!measured(x)||x.position>10||!allowedQuery(x.query)||!allowed.has(x.path)||!modes.includes(x.period)||!Number.isFinite(Date.parse(x.checked_at))||Date.parse(x.checked_at)<now-90*DAY||Date.parse(x.checked_at)>now+300000)continue;
+  const k=key(x.query,x.path),old=history.get(k);
+  if(!old||x.checked_at>old.checked_at||(x.checked_at===old.checked_at&&x.period===period))history.set(k,x);
+ }
+ const watchInfo=(x,current)=>({position:x.position,impressions:x.impressions,clicks:x.clicks,period:x.period,checked_at:x.checked_at,range:x.range,location_mismatch:locationMismatch(x.query,x.path),status:!usable(report)?"REPORT_UNAVAILABLE":current?(current.position<=10?"CURRENT_TOP10":"CURRENT_OUTSIDE_TOP10"):"NO_CURRENT_DATA"});
+ const existing=new Map(out.filter(x=>x.path).map(x=>[key(x.keyword,x.path),x]));
+ const historic=[];
+ for(const [k,x] of history){
+  let item=existing.get(k);const current=observed.get(k);
+  if(!item){item=entry(null,{query:x.query},x.path);item.kind="HISTORICAL";item.position=null;item.impressions=null;item.clicks=null;item.ctr=null;item.action=locationMismatch(x.query,x.path)?"CHECK_INTENT":"NO_DATA";item.recommendation=locationMismatch(x.query,x.path)?"Lokasi pencarian tidak sesuai; pantau historis saja, optimalkan destinasi yang benar.":"Pernah Top 10, belum ada pasangan terukur pada periode pilihan. Jangan anggap turun.";historic.push(item);}
+  item.prior_top10=watchInfo(x,current);
+  if(item.prior_top10.location_mismatch)item.recommendation="Lokasi pencarian tidak sesuai; pantau historis saja, optimalkan destinasi yang benar.";
+  else if(!current)item.recommendation="Pernah Top 10; data periode pilihan belum tersedia. Pantau indeks dan data baru, jangan anggap turun.";
+ }
+
  out.sort((a,b)=>order[a.action]-order[b.action]||Number(b.intent==="BUY")-Number(a.intent==="BUY")||(b.impressions??-1)-(a.impressions??-1)||a.keyword.localeCompare(b.keyword));
- return {items:out,counts:{targets:plans.filter(p=>p.active).length,observed:rows.length,top10:rows.filter(x=>x.position<=10).length,quick:rows.filter(x=>x.position>10&&x.position<=30).length,unmapped:out.filter(x=>x.kind==="TARGET"&&!x.target_path).length},checked_at:report?.checked_at||null,range:report?.range||null,status:report?.sections?.pairs?.status||"NOT_RUN",provisional:report?.range?.mode!=="final",truncated:!!report?.sections?.pairs?.truncated,content_lock:true};
+ out.push(...historic.sort((a,b)=>b.prior_top10.checked_at.localeCompare(a.prior_top10.checked_at)));
+ return {items:out,counts:{watch:history.size,targets:plans.filter(p=>p.active).length,observed:rows.length,top10:rows.filter(x=>x.position<=10).length,quick:rows.filter(x=>x.position>10&&x.position<=30).length,unmapped:out.filter(x=>x.kind==="TARGET"&&!x.target_path).length},checked_at:report?.checked_at||null,range:report?.range||null,status:report?.sections?.pairs?.status||"NOT_RUN",provisional:report?.range?.mode!=="final",truncated:!!report?.sections?.pairs?.truncated,content_lock:true};
 }
 export async function readRankDashboard(db,paths,input={},now=Date.now()){
  const period=String(input.period||"7d:fresh");if(!modes.includes(period))throw Error("Periode ranking tidak valid.");
@@ -80,7 +103,9 @@ export async function readRankDashboard(db,paths,input={},now=Date.now()){
  const indexes=(await db.prepare("SELECT url,status FROM seo_indexing_checks").all()).results||[];
  const competitors=(await db.prepare("SELECT keyword,cluster,target_path,source,checked,name,opportunity FROM seo_competitor_evidence ORDER BY checked DESC LIMIT 500").all()).results||[];
  const latest=await db.prepare("SELECT report_json FROM seo_rank_reviews ORDER BY day DESC LIMIT 1").first();
- return {...buildRankDashboard({paths,plans,report,review:latest?JSON.parse(latest.report_json):null,indexes,competitors,now}),period,fallback,cache_status:cached?.status||"NOT_RUN"};
+ const archived=(await db.prepare("SELECT period,checked_at,range_json,observation_json FROM seo_top10_watch WHERE checked_at>=? ORDER BY checked_at DESC").bind(new Date(now-90*DAY).toISOString()).all()).results||[];
+ const watch=archived.map(x=>({...JSON.parse(x.observation_json),period:x.period,checked_at:x.checked_at,range:JSON.parse(x.range_json)}));
+ return {...buildRankDashboard({paths,plans,report,review:latest?JSON.parse(latest.report_json):null,indexes,competitors,watch,period,now}),period,fallback,cache_status:cached?.status||"NOT_RUN"};
 }
 // Map only explicitly planned informational topics to a uniquely published article, not commercial keywords.
 export async function mapPublishedGuideKeywords(db){
